@@ -1,0 +1,21 @@
+CREATE ROLE studio_runtime NOLOGIN;
+CREATE TABLE organization(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL);
+CREATE TABLE showroom(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org uuid NOT NULL REFERENCES organization, name text NOT NULL, UNIQUE(org,id));
+CREATE TABLE staff(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE NOT NULL CHECK(email=lower(email)), password text NOT NULL, factor text, last_step bigint, active boolean NOT NULL DEFAULT true);
+CREATE TABLE employee(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org uuid NOT NULL REFERENCES organization, principal uuid NOT NULL REFERENCES staff, name text NOT NULL, UNIQUE(org,principal), UNIQUE(org,id));
+CREATE TABLE role(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org uuid NOT NULL REFERENCES organization, name text NOT NULL, privileged boolean NOT NULL DEFAULT true, UNIQUE(org,name), UNIQUE(org,id));
+CREATE TABLE permission(code text PRIMARY KEY);
+CREATE TABLE role_permission(org uuid NOT NULL, role_id uuid NOT NULL, code text REFERENCES permission, FOREIGN KEY(org,role_id) REFERENCES role(org,id), PRIMARY KEY(role_id,code));
+CREATE TABLE membership(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org uuid NOT NULL, branch uuid NOT NULL, employee_id uuid NOT NULL, role_id uuid NOT NULL, active boolean NOT NULL DEFAULT true,
+FOREIGN KEY(org,branch) REFERENCES showroom(org,id), FOREIGN KEY(org,employee_id) REFERENCES employee(org,id), FOREIGN KEY(org,role_id) REFERENCES role(org,id), UNIQUE(branch,employee_id));
+CREATE TABLE login_session(digest text PRIMARY KEY, member uuid NOT NULL REFERENCES membership, expires timestamptz NOT NULL, touched timestamptz NOT NULL DEFAULT now(), mfa boolean NOT NULL);
+CREATE INDEX session_expiry ON login_session(expires);
+CREATE TABLE audit(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), org uuid NOT NULL, branch uuid NOT NULL, member uuid NOT NULL REFERENCES membership, action text NOT NULL, created timestamptz NOT NULL DEFAULT now(), FOREIGN KEY(org,branch) REFERENCES showroom(org,id));
+CREATE INDEX audit_scope ON audit(org,branch,created);
+ALTER TABLE audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit FORCE ROW LEVEL SECURITY;
+CREATE POLICY scoped ON audit USING (org::text=current_setting('studio.org',true) AND branch::text=current_setting('studio.branch',true));
+GRANT SELECT ON staff,organization,showroom,employee,role,role_permission,membership TO studio_runtime;
+GRANT UPDATE(last_step) ON staff TO studio_runtime;
+GRANT SELECT,INSERT,DELETE,UPDATE ON login_session TO studio_runtime;
+GRANT SELECT,INSERT ON audit TO studio_runtime;

@@ -1,0 +1,4 @@
+{
+	"javascript": { "parser": { "unsafeParameterDecoratorsEnabled": true } },
+	"files": { "includes": ["**", "!!**/.next", "!!**/dist", "!!**/generated"] }
+}

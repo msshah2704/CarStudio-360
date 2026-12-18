@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model audit {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org        String     @db.Uuid
+  branch     String     @db.Uuid
+  member     String     @db.Uuid
+  action     String
+  created    DateTime   @default(now()) @db.Timestamptz(6)
+  membership membership @relation(fields: [member], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  showroom   showroom   @relation(fields: [org, branch], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([org, branch, created], map: "audit_scope")
+}
+
+model employee {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org          String       @db.Uuid
+  principal    String       @db.Uuid
+  name         String
+  organization organization @relation(fields: [org], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  staff        staff        @relation(fields: [principal], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  membership   membership[]
+
+  @@unique([org, id])
+  @@unique([org, principal])
+}
+
+model login_session {
+  digest     String     @id
+  member     String     @db.Uuid
+  expires    DateTime   @db.Timestamptz(6)
+  touched    DateTime   @default(now()) @db.Timestamptz(6)
+  mfa        Boolean
+  membership membership @relation(fields: [member], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([expires], map: "session_expiry")
+}
+
+model membership {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org           String          @db.Uuid
+  branch        String          @db.Uuid
+  employee_id   String          @db.Uuid
+  role_id       String          @db.Uuid
+  active        Boolean         @default(true)
+  audit         audit[]
+  login_session login_session[]
+  showroom      showroom        @relation(fields: [org, branch], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  employee      employee        @relation(fields: [org, employee_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  role          role            @relation(fields: [org, role_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([branch, employee_id])
+}
+
+model organization {
+  id       String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String
+  employee employee[]
+  role     role[]
+  showroom showroom[]
+}
+
+model permission {
+  code            String            @id
+  role_permission role_permission[]
+}
+
+model role {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org             String            @db.Uuid
+  name            String
+  privileged      Boolean           @default(true)
+  membership      membership[]
+  organization    organization      @relation(fields: [org], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  role_permission role_permission[]
+
+  @@unique([org, id])
+  @@unique([org, name])
+}
+
+model role_permission {
+  org        String     @db.Uuid
+  role_id    String     @db.Uuid
+  code       String
+  permission permission @relation(fields: [code], references: [code], onDelete: NoAction, onUpdate: NoAction)
+  role       role       @relation(fields: [org, role_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([role_id, code])
+}
+
+model showroom {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org          String       @db.Uuid
+  name         String
+  audit        audit[]
+  membership   membership[]
+  organization organization @relation(fields: [org], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([org, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model staff {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email     String     @unique
+  password  String
+  factor    String?
+  last_step BigInt?
+  active    Boolean    @default(true)
+  employee  employee[]
+}

@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"strict": true,
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"esModuleInterop": true,
+		"experimentalDecorators": true,
+		"jsx": "react-jsx",
+		"skipLibCheck": true
+	},
+	"include": [
+		"apps/**/*.ts",
+		"apps/**/*.tsx",
+		"packages/**/*.ts",
+		"packages/**/*.tsx",
+		"tests/**/*.ts",
+		"*.ts"
+	],
+	"exclude": ["**/.next/**", "node_modules"]
+}
