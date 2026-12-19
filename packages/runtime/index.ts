@@ -31,6 +31,7 @@ export async function scoped<T>(
 	db: Pool,
 	req: Request,
 	fn: (c: PoolClient, u: Principal) => Promise<T>,
+	productsOnly = false,
 ) {
 	const expiry = Number(req.headers["x-context-expiry"]);
 	if (
@@ -47,7 +48,13 @@ export async function scoped<T>(
 			).toString(),
 		),
 	);
-	if (!actor.success || !actor.data.permissions.includes("catalogue.read"))
+	if (
+		!actor.success ||
+		!(
+			actor.data.permissions.includes("catalogue.read") ||
+			(productsOnly && actor.data.permissions.includes("products.read"))
+		)
+	)
 		throw new ForbiddenException();
 	const u = actor.data;
 	const c = await db.connect();

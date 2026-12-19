@@ -1,0 +1,304 @@
+.studio {
+	max-width: 1660px;
+	margin: auto;
+	padding: 0 5vw 64px;
+	overflow-wrap: anywhere;
+}
+.studio header,
+.studio nav,
+.studio .bar,
+.studio .row,
+.studio .invite,
+.studio .find {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+.studio header,
+.studio .bar,
+.studio .row {
+	justify-content: space-between;
+}
+.studio header {
+	padding: 24px 0;
+	border-bottom: 1px solid #303539;
+	margin-bottom: 26px;
+}
+.studio nav {
+	gap: clamp(12px, 2vw, 34px);
+	font-size: 15px;
+	color: #bfc5ca;
+	text-transform: capitalize;
+}
+.studio .current,
+.studio .bar a,
+.studio nav a:hover,
+.studio .ticket,
+.studio [role="status"],
+.studio small {
+	color: #cdff54;
+}
+.studio .hero,
+.studio .scene {
+	background:
+		linear-gradient(90deg, #0b0e10ef, transparent 74%),
+		url(/hero.png) center 56% / cover;
+	border-radius: 22px;
+	padding: clamp(30px, 4vw, 70px);
+}
+.studio h1 {
+	line-height: 1.04;
+	margin: 14px 0;
+	font-size: clamp(33px, 3.4vw, 54px);
+}
+.studio .hero h1 {
+	font-size: clamp(65px, 7.5vw, 124px);
+	letter-spacing: -0.065em;
+	line-height: 0.93;
+	margin: 28px 0 18px;
+	font-weight: 720;
+}
+.studio .hero p {
+	max-width: 320px;
+	color: #ddd;
+	margin-bottom: 30px;
+}
+.studio .cta,
+.studio button {
+	display: inline-flex;
+	width: auto;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	border-radius: 10px;
+	font-size: 14px;
+	padding: 13px 18px;
+	background: #cdff54;
+	color: #101410;
+	font-weight: 650;
+	margin: 0;
+}
+.studio .minor {
+	margin-left: 18px;
+	font-size: 14px;
+}
+.studio .quiet {
+	background: #212629;
+	color: white;
+	border: 1px solid #3c4347;
+}
+.studio button:hover,
+.studio .cta:hover {
+	background: #e4ffa5;
+	color: #111;
+}
+.studio .bar {
+	margin: 38px 0 22px;
+	font-size: 14px;
+}
+.studio h2 {
+	font-size: clamp(27px, 2.6vw, 43px);
+	font-weight: 600;
+	letter-spacing: -0.05em;
+}
+.studio .products {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 20px;
+}
+.studio .tile {
+	border: 1px solid #34393c;
+	background: #1a1e21;
+	border-radius: 17px;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+}
+.studio a.tile:hover {
+	border-color: #cdff54;
+}
+.studio .photo {
+	width: 100%;
+	aspect-ratio: 1;
+	object-fit: contain;
+	background: #26292c no-repeat;
+	background-size: 200% 200%;
+	display: grid;
+	place-items: center;
+}
+.studio .tile > .row,
+.studio .details {
+	padding: 18px;
+}
+.studio .details {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+}
+.studio h3 {
+	font-weight: 600;
+	font-size: 18px;
+	letter-spacing: -0.03em;
+}
+.studio .details p,
+.studio .note {
+	font-size: 14px;
+	margin: 12px 0 20px;
+	flex: 1;
+}
+.studio .details .row {
+	margin-top: 15px;
+	gap: 6px;
+}
+.studio .details button {
+	padding: 9px;
+	font-size: 13px;
+}
+.studio .details input {
+	width: 85px;
+	margin: 0;
+	padding: 7px;
+	flex: 1;
+}
+.studio b {
+	font-size: 22px;
+	letter-spacing: -0.04em;
+}
+.studio .entry {
+	display: grid;
+	grid-template-columns: 52% 1fr;
+	min-height: 70vh;
+	gap: 6vw;
+}
+.studio .scene {
+	background-position: 70% center;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	background-image: linear-gradient(transparent 52%, #0b0e10df), url(/hero.png);
+}
+.studio .login {
+	margin: auto;
+	width: min(100%, 405px);
+	padding: 32px 0;
+}
+.studio label {
+	margin-top: 14px;
+}
+.studio .login button {
+	width: 100%;
+	margin-top: 18px;
+	padding: 15px;
+}
+.studio .login .switch {
+	background: none;
+	color: #cdff54;
+	margin: 0;
+}
+.studio [role="alert"],
+.studio .ticket {
+	margin: 18px 0;
+}
+.studio .find {
+	margin: 0;
+	gap: 0;
+	flex-wrap: nowrap;
+}
+.studio .find input {
+	margin: 0 0 0 10px;
+}
+.studio .invite {
+	align-items: end;
+	margin: 20px 0;
+}
+.studio select {
+	background: #1b1f22;
+	display: block;
+	border-radius: 9px;
+	padding: 15px;
+	margin-top: 8px;
+	font-size: 16px;
+}
+.studio .member {
+	border-top: 1px solid #373c40;
+	padding: 15px 0;
+	font-size: 14px;
+	color: #c5cbd1;
+}
+@media (max-width: 1100px) {
+	.studio .products {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 760px) {
+	.studio .entry {
+		display: block;
+	}
+	.studio .scene {
+		display: none;
+	}
+	.studio .hero {
+		background-position: 67% center;
+		background-image:
+			linear-gradient(90deg, #0b0e10da, #0b0e1033), url(/hero.png);
+		padding: 34px 20px;
+	}
+	.studio .minor {
+		display: block;
+		margin: 16px 0 0;
+	}
+	.studio .products {
+		gap: 12px;
+	}
+	.studio .bar {
+		margin: 20px 0;
+	}
+	.studio nav {
+		font-size: 14px;
+	}
+	.studio .login {
+		padding: 10px 0;
+	}
+	.studio .invite label {
+		width: 100%;
+	}
+}
+@media (max-width: 570px) {
+	.studio .products {
+		grid-template-columns: 1fr;
+	}
+	.studio header {
+		justify-content: center;
+	}
+	.studio .row {
+		gap: 8px;
+	}
+}
+.studio a.tile > .row {
+	flex-wrap: nowrap;
+	gap: 6px;
+	flex: 1;
+}
+.studio a.tile svg {
+	flex-shrink: 0;
+}
+.studio .accountForm {
+	width: min(100%, 480px);
+	padding: 24px;
+	background: #191e22;
+	border: 1px solid #34393c;
+	border-radius: 16px;
+}
+.studio .accountForm button {
+	margin-top: 24px;
+	width: 100%;
+}
+.studio .ticket code {
+	user-select: all;
+	display: inline-block;
+	margin: 12px 16px 12px 0;
+}
+.studio div.ticket a {
+	text-decoration: underline;
+}

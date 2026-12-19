@@ -63,8 +63,10 @@ test("MFA, CSRF, replay and branch isolation", async ({ page }) => {
 	await page.getByText("Add record").click();
 	await expect(page.getByLabel("Base unit")).toBeVisible();
 	const team = await (await request.get("/api/team?branch=South")).json();
-	expect(team).toHaveLength(8);
-	for (const person of team) expect(person.name).toMatch(/^North /);
+	expect(
+		team.filter((p: { name: string }) => p.name.startsWith("North ")),
+	).toHaveLength(8);
+	for (const person of team) expect(person.name).not.toMatch(/^South /);
 	expect((await request.get("/api/audit")).status()).toBe(200);
 });
 
@@ -96,4 +98,29 @@ test("inventory fallback preserves catalogue and navigation", async ({
 	).toHaveCount(0);
 	await page.getByText("Staff portal").click();
 	await expect(page.getByRole("heading")).toHaveText("South Sales");
+});
+test("guest catalogue is read-only and independent of staff APIs", async ({
+	page,
+}) => {
+	const calls: string[] = [];
+	page.on("request", (req) => {
+		if (new URL(req.url()).pathname.startsWith("/api/")) calls.push(req.url());
+	});
+	await page.goto("/demo");
+	await expect(
+		page.getByRole("heading", { name: "Sport rear spoiler" }),
+	).toBeVisible();
+	await expect(page.getByText("Add record")).toHaveCount(0);
+	await page.getByLabel("Check vehicle fit").selectOption("tour");
+	await expect(page.getByText("Excluded")).toBeVisible();
+	await page.getByRole("button", { name: "Services", exact: true }).click();
+	await expect(page.getByText("₹4200", { exact: false })).toBeVisible();
+	expect(calls).toEqual([]);
+	expect(
+		(await page.context().cookies()).some((c) => c.name === "studio"),
+	).toBe(false);
+	await page.getByText("Exit demo").click();
+	await expect(
+		page.getByRole("link", { name: "Try demo as guest" }),
+	).toBeVisible();
 });

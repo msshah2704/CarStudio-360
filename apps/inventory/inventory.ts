@@ -11,7 +11,7 @@ type Db = Pick<PoolClient, "query">;
 export async function balances(c: Db, u: Principal) {
 	const { rows } = await c.query(
 		`select coalesce(o.sku,q.sku) as id,o.quantity::text,q.id as pending,q.quantity::text as requested,q.actor=$1 as own
- from opening o full join (select * from count_request where reviewer is null) q on q.sku=o.sku and o.branch=q.branch
+ from inventory_service.balances o full join (select * from count_request where reviewer is null) q on q.sku=o.sku and o.branch=q.branch
  where coalesce(o.branch,q.branch)=$2 and coalesce(o.org,q.org)=$3`,
 		[u.id, u.branch, u.org],
 	);

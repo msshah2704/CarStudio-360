@@ -21,6 +21,15 @@ const identityRoutes = [
 	"GET audit",
 	"GET roles",
 	"POST auth/login",
+	"POST auth/register",
+	"GET auth/owner",
+	"POST auth/owner",
+	"POST auth/customer",
+	"GET accounts",
+	"POST accounts/toggle",
+	"POST accounts/invite",
+	"POST accounts/staff",
+	"POST accounts/password",
 	"POST auth/logout",
 ];
 @Controller("api")
@@ -55,7 +64,14 @@ class Gateway {
 		if (identityRoutes.includes(`${req.method} ${path}`))
 			return respond(await identity.call(req, path, until));
 		if (
-			!["catalogue", "inventory"].includes(path) ||
+			![
+				"catalogue",
+				"inventory",
+				"products",
+				"studio",
+				"photo",
+				"items",
+			].includes(path) ||
 			!["GET", "POST"].includes(req.method ?? "")
 		)
 			return send(res, 404, { message: "Unknown route" });
@@ -64,6 +80,59 @@ class Gateway {
 		const parsed = principal.safeParse(auth.body);
 		if (!parsed.success) return respond(failure("identity"));
 		const actor = parsed.data;
+		if (path === "items") {
+			if (
+				!post ||
+				!actor.permissions.includes("price.edit") ||
+				!actor.permissions.includes("catalogue.write")
+			)
+				return send(res, 403, { message: "Admin required" });
+			return respond(
+				await catalogue.call(req, "catalogue/items", until, actor),
+			);
+		}
+		if (path === "studio" || path === "photo") {
+			if (
+				post ||
+				!actor.permissions.some(
+					(p) => p === "products.read" || p === "catalogue.read",
+				)
+			)
+				return send(res, 403, { message: "Forbidden" });
+			const key = path === "photo" ? "id" : "vehicle",
+				value = url.searchParams.get(key) ?? "";
+			const query = catalogue.call(
+				req,
+				`catalogue/${path}?${key}=${encodeURIComponent(value)}`,
+				until,
+				actor,
+			);
+			if (path === "photo" || !value) return respond(await query);
+			const [items, stock] = await Promise.all([
+				query,
+				inventory.call(req, "inventory/availability", until, actor),
+			]);
+			if (items.status !== 200) return respond(items);
+			const counts =
+				stock.status === 200 ? (stock.body as Record<string, boolean>) : {};
+			return respond({
+				...items,
+				body: (items.body as { id: string; kind: string }[]).map((r) => ({
+					...r,
+					available: r.kind === "sku" ? counts[r.id] : undefined,
+				})),
+			});
+		}
+		if (path === "products") {
+			if (
+				!actor.permissions.includes(post ? "price.edit" : "products.read") &&
+				(post || !actor.permissions.includes("catalogue.read"))
+			)
+				return send(res, 403, { message: "Forbidden" });
+			return respond(
+				await catalogue.call(req, "catalogue/products", until, actor),
+			);
+		}
 		if (!actor.permissions.includes("catalogue.read"))
 			return send(res, 403, { message: "Forbidden" });
 		if (post) {
@@ -128,6 +197,11 @@ async function start() {
 		schema.paths = {};
 		for (const entry of [
 			...identityRoutes,
+			"GET studio",
+			"GET photo",
+			"POST items",
+			"GET products",
+			"POST products",
 			"GET catalogue",
 			"POST catalogue",
 			"GET inventory",
@@ -139,7 +213,14 @@ async function start() {
 				...schema.paths[path],
 				[verb.toLowerCase()]: {
 					summary: route,
-					security: route === "auth/login" ? [] : [{ cookie: [] }],
+					security: [
+						"auth/login",
+						"auth/owner",
+						"auth/register",
+						"auth/customer",
+					].includes(route)
+						? []
+						: [{ cookie: [] }],
 					responses: {
 						[verb === "GET" ? "200" : "201"]: { description: "OK" },
 						"503": { description: "Unavailable or maintenance" },

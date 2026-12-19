@@ -1,3 +1,25 @@
+import {
+	invite,
+	createStaff,
+	staffDetails,
+	passwordChange,
+	register,
+	directory,
+	changeAccess,
+	registration,
+	invitation,
+} from "./accounts";
+type Submission = IncomingMessage & { body: unknown; ip: string };
+function throttle(ip: string, email: string) {
+	for (const [key, max] of [
+		[ip, 60],
+		[digest(email), 8],
+	] as const) {
+		const n = (attempts.get(key) ?? 0) + 1;
+		if (n > max) throw new HttpException("Try again later", 429);
+		attempts.set(key, n);
+	}
+}
 import "reflect-metadata";
 import { database, protect, listen } from "../../packages/runtime";
 import { NestFactory } from "@nestjs/core";
@@ -12,6 +34,7 @@ import {
 	UnauthorizedException,
 	HttpException,
 	BadRequestException,
+	ConflictException,
 } from "@nestjs/common";
 
 import type { PoolClient } from "pg";
@@ -48,20 +71,27 @@ function setCookie(res: ServerResponse, value: string) {
 }
 async function transaction<T>(fn: (c: PoolClient) => Promise<T>) {
 	const c = await db.connect();
+	// A disconnect can arrive while password hashing is running between queries.
+	let broken = false;
+	const markBroken = () => {
+		broken = true;
+	};
+	c.on("error", markBroken);
 	try {
 		await c.query("BEGIN");
 		const result = await fn(c);
 		await c.query("COMMIT");
 		return result;
 	} catch (e) {
-		await c.query("ROLLBACK");
+		if (!broken) await c.query("ROLLBACK").catch(markBroken);
 		throw e;
 	} finally {
-		c.release();
+		c.off("error", markBroken);
+		c.release(broken);
 	}
 }
 const identity = `select m.id,m.org,m.branch,e.name,r.name as role,r.privileged,b.name as showroom,
- s.id as principal,s.factor,s.password,s.last_step,
+ s.id as principal,s.email,s.factor,s.password,s.last_step,
  array(select code from role_permission where role_id=r.id) as permissions
  from membership m join employee e on m.employee_id=e.id join staff s on e.principal=s.id
  join showroom b on m.branch=b.id join role r on r.id=m.role_id `;
@@ -74,12 +104,17 @@ type Identity = {
 	showroom: string;
 	permissions: string[];
 	principal: string;
+	email: string;
 	privileged: boolean;
 	password: string;
 	factor: string;
 	last_step: string | null;
 };
-async function scope(c: PoolClient, u: Identity, action?: string) {
+async function scope(
+	c: PoolClient,
+	u: Pick<Identity, "id" | "org" | "branch">,
+	action?: string,
+) {
 	await c.query(
 		"select set_config('studio.org',$1,true),set_config('studio.branch',$2,true)",
 		[u.org, u.branch],
@@ -97,6 +132,21 @@ function authorized(
 ) {
 	return transaction(async (c) => {
 		const key = digest(token(req));
+		if (token(req).startsWith("customer.")) {
+			const u = (
+				await c.query<Identity>(
+					`select a.id,a.org,a.branch,a.name,a.email,'Customer' as role,b.name as showroom,array['workspace.read','products.read'] as permissions from identity_service.customer_session l join identity_service.customer a on a.id=l.account join showroom b on b.id=a.branch where l.digest=$1 and a.active and l.expires>now() and l.touched>now()-interval '30 minutes' for update of l`,
+					[key],
+				)
+			).rows[0];
+			if (!u) throw new UnauthorizedException();
+			if (permission !== "workspace.read") throw new ForbiddenException();
+			await c.query(
+				"update identity_service.customer_session set touched=now() where digest=$1",
+				[key],
+			);
+			return fn(c, u);
+		}
 		const u = (
 			await c.query<Identity>(
 				identity +
@@ -113,8 +163,187 @@ function authorized(
 		return fn(c, u);
 	});
 }
+async function temporaryOwner(c: PoolClient, lock = false) {
+	if (origin !== "http://localhost:3000") return;
+	const result = await c.query<
+		Pick<Identity, "id" | "org" | "branch" | "principal" | "password"> & {
+			initial_digest: string;
+		}
+	>(
+		`select setup.initial_digest,m.id,m.org,m.branch,s.id as principal,s.password
+from identity_service.local_owner_setup setup join membership m on m.id=setup.member
+join employee e on e.id=m.employee_id join staff s on s.id=e.principal join role r on r.id=m.role_id
+where setup.used is null and s.email='admin@carstudio.local' and r.name='Studio Admin'
+and m.active and s.active and s.factor is null and not r.privileged${lock ? " for update of setup,s" : ""}`,
+	);
+	const u = result.rows[0];
+	if (u && digest(u.password) === u.initial_digest) return u;
+}
 @Controller("api")
 class Api {
+	@Get("auth/owner")
+	available() {
+		return transaction(async (c) => ({
+			available: Boolean(await temporaryOwner(c)),
+		}));
+	}
+	@Post("auth/owner")
+	async owner(
+		@Req() req: Submission,
+		@Res({ passthrough: true }) res: ServerResponse,
+	) {
+		check(req);
+		const p = staffDetails.safeParse(req.body);
+		if (!p.success || p.data.email === "admin@carstudio.local")
+			throw new BadRequestException();
+		const { email, password, name } = p.data;
+		throttle(req.ip, email);
+		const raw = randomBytes(32).toString("hex");
+		await transaction(async (c) => {
+			const u = await temporaryOwner(c, true);
+			if (!u) throw new ForbiddenException();
+			await c
+				.query("update staff set email=$1,password=$2 where id=$3", [
+					email,
+					await hash(password),
+					u.principal,
+				])
+				.catch((e: unknown) => {
+					if ((e as { code?: string }).code === "23505")
+						throw new ConflictException();
+					throw e;
+				});
+			await c.query(
+				"update employee set name=$1 where principal=$2 and org=$3",
+				[name, u.principal, u.org],
+			);
+			await c.query(
+				"update identity_service.local_owner_setup set used=now() where member=$1",
+				[u.id],
+			);
+			await c.query("delete from login_session where member=$1", [u.id]);
+			await c.query(
+				"insert into login_session(digest,member,expires,mfa) values($1,$2,now()+interval '12 hours',false)",
+				[digest(raw), u.id],
+			);
+			await scope(c, u, "owner.register");
+		});
+		setCookie(res, raw);
+		return { ok: true };
+	}
+	@Post("auth/register")
+	signup(@Req() req: Submission) {
+		check(req);
+		const p = registration.safeParse(req.body);
+		if (!p.success) throw new BadRequestException();
+		throttle(req.ip, p.data.email);
+		return transaction((c) => register(c, p.data));
+	}
+	@Post("auth/customer")
+	async customer(
+		@Req() req: Submission,
+		@Res({ passthrough: true }) res: ServerResponse,
+	) {
+		check(req);
+		const p = login.safeParse(req.body);
+		if (!p.success) throw new BadRequestException();
+		const { email, password } = p.data;
+		throttle(req.ip, email);
+		const raw = `customer.${randomBytes(32).toString("hex")}`;
+		await transaction(async (c) => {
+			const a = (
+				await c.query(
+					"select id,password from identity_service.customer where email=$1 and active for update",
+					[email],
+				)
+			).rows[0];
+			if (!(await matches(password, a?.password ?? (await dummy))) || !a)
+				throw new UnauthorizedException();
+			await c.query(
+				"delete from identity_service.customer_session where digest=$1 or expires<=now()",
+				[digest(token(req))],
+			);
+			await c.query(
+				"insert into identity_service.customer_session(digest,account,expires) values($1,$2,now()+interval '12 hours')",
+				[digest(raw), a.id],
+			);
+		});
+		setCookie(res, raw);
+		return { ok: true };
+	}
+	@Get("accounts")
+	accounts(@Req() req: IncomingMessage) {
+		return authorized(req, "accounts.manage", directory);
+	}
+	@Post("accounts/staff")
+	addStaff(@Req() req: Submission) {
+		check(req);
+		const p = staffDetails.safeParse(req.body);
+		if (!p.success) throw new BadRequestException();
+		return authorized(req, "accounts.manage", async (c, u) => {
+			await scope(c, u, "staff.create");
+			return createStaff(c, u, p.data);
+		});
+	}
+	@Post("accounts/password")
+	password(@Req() req: Submission) {
+		check(req);
+		const p = passwordChange.safeParse(req.body);
+		if (!p.success || p.data.current === p.data.password)
+			throw new BadRequestException();
+		return authorized(req, "catalogue.read", async (c, u) => {
+			throttle(req.ip, u.id);
+			if (!(await matches(p.data.current, u.password)))
+				throw new UnauthorizedException();
+			const { email, password } = p.data;
+			if (email !== undefined && !u.permissions.includes("accounts.manage"))
+				throw new ForbiddenException();
+			if (!password && (!email || email === u.email))
+				throw new BadRequestException();
+			const changed = await c
+				.query(
+					"update staff set password=$1,email=$2 where id=$3 and password=$4 and email=$5",
+					[
+						password ? await hash(password) : u.password,
+						email ?? u.email,
+						u.principal,
+						u.password,
+						u.email,
+					],
+				)
+				.catch((error: unknown) => {
+					if ((error as { code?: string }).code === "23505")
+						throw new ConflictException();
+					throw error;
+				});
+			if (!changed.rowCount) throw new UnauthorizedException();
+			await c.query(
+				"delete from login_session where member in (select m.id from membership m join employee e on m.employee_id=e.id where e.principal=$1) and digest<>$2",
+				[u.principal, digest(token(req))],
+			);
+			if (email && email !== u.email) await scope(c, u, "email.change");
+			if (password) await scope(c, u, "password.change");
+			return { ok: true };
+		});
+	}
+	@Post("accounts/invite")
+	issue(@Req() req: Submission) {
+		check(req);
+		const p = invitation.safeParse(req.body);
+		if (!p.success) throw new BadRequestException();
+		return authorized(req, "customers.invite", async (c, u) => {
+			await scope(c, u, `invite.${p.data.kind}`);
+			return invite(c, u, p.data);
+		});
+	}
+	@Post("accounts/toggle")
+	toggle(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", async (c, u) => {
+			await scope(c, u, "account.access");
+			return changeAccess(c, u, req.body);
+		});
+	}
 	@Get("internal/session")
 	session(@Req() req: IncomingMessage) {
 		return authorized(
@@ -137,14 +366,7 @@ class Api {
 		const parsed = login.safeParse(req.body);
 		if (!parsed.success) throw new BadRequestException();
 		const { email, password, otp } = parsed.data;
-		for (const [key, max] of [
-			[req.ip, 60],
-			[digest(email), 8],
-		] as const) {
-			const n = (attempts.get(key) ?? 0) + 1;
-			if (n > max) throw new HttpException("Try again later", 429);
-			attempts.set(key, n);
-		}
+		throttle(req.ip, email);
 		const raw = randomBytes(32).toString("hex");
 		await transaction(async (c) => {
 			const rows = (
@@ -194,7 +416,8 @@ class Api {
 		return authorized(
 			req,
 			"workspace.read",
-			async (_, { name, role, showroom, permissions }) => ({
+			async (_, { name, role, showroom, permissions, email }) => ({
+				email,
 				name,
 				role,
 				showroom,
@@ -250,6 +473,13 @@ class Api {
 	) {
 		check(req);
 		await authorized(req, "workspace.read", async (c, u) => {
+			if (u.role === "Customer") {
+				await c.query(
+					"delete from identity_service.customer_session where digest=$1",
+					[digest(token(req))],
+				);
+				return;
+			}
 			await scope(c, u, "logout");
 			await c.query("delete from login_session where digest=$1", [
 				digest(token(req)),

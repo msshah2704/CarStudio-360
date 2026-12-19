@@ -1,0 +1,758 @@
+"use client";
+import Link from "next/link";
+import { useEffectEvent, useEffect, useState, type FormEvent } from "react";
+import {
+	ArrowUpRight,
+	ArrowRight,
+	LogOut,
+	Search,
+	KeyRound,
+} from "lucide-react";
+
+import { StudioInfo } from "./studio-info";
+import Catalogue from "./catalogue";
+import { api } from "./studio-api";
+import { Configurator } from "./configurator";
+import { Vehicles } from "./vehicles";
+import { Inventory } from "./inventory-panel";
+
+import { FeatureBoundary } from "./boundary";
+import "./portals.css";
+import "./garage.css";
+
+const titles = {
+	admin: "Admin",
+	staff: "Staff",
+	customer: "Customer",
+	showroom: "Showroom",
+	about: "About Us",
+	contact: "Contact Us",
+	gallery: "Gallery",
+};
+type Kind = keyof typeof titles;
+const publicMenu: Kind[] = ["showroom", "about", "contact", "gallery"];
+const adminMenu: Kind[] = ["showroom", "customer", "staff", "admin"];
+const staffMenu: Kind[] = ["customer", "showroom"];
+type User = {
+	email: string;
+	role: string;
+	permissions: string[];
+	showroom: string;
+	name: string;
+};
+type Account = {
+	id: string;
+	kind: string;
+	role: string;
+	active: boolean;
+	email: string;
+	name: string;
+};
+function values(e: FormEvent<HTMLFormElement>) {
+	e.preventDefault();
+	return Object.fromEntries(new FormData(e.currentTarget)) as Record<
+		string,
+		string
+	>;
+}
+export default function Portal({ kind }: { kind: Kind }) {
+	const [user, setUser] = useState<User>(),
+		[create, setCreate] = useState(false),
+		[ownerOpen, allowOwner] = useState(false),
+		[busy, lock] = useState(true),
+		[error, report] = useState(""),
+		[message, notify] = useState("");
+	const [revision, bump] = useState(0),
+		[accounts, directory] = useState<Account[]>([]),
+		[query, search] = useState(""),
+		[ticket, show] = useState<{ kind: string; email: string; code: string }>(),
+		[view, go] = useState("products");
+	const isAdmin = user?.permissions.includes("accounts.manage");
+	const admin = isAdmin && kind === "admin";
+	const publicPage = publicMenu.includes(kind);
+	const [ready, loaded] = useState(false);
+	const customer = user?.role === "Customer";
+	const menu = isAdmin ? adminMenu : !user || customer ? publicMenu : staffMenu;
+	const home = isAdmin ? "admin" : customer ? "customer" : "staff";
+	const allowed = user?.permissions.includes("customers.invite");
+	async function run(fn: () => Promise<void>) {
+		lock(true);
+		report("");
+		notify("");
+		try {
+			await fn();
+		} catch (e) {
+			const status = e instanceof Error ? e.message : "";
+			report(
+				(
+					{
+						400: "Check the form fields and try again.",
+						401: "Check your sign-in details or sign in again if your session expired.",
+						403:
+							create && kind === "admin"
+								? "Owner registration has closed. Sign in with your existing account."
+								: create
+									? "Check the invited email and code. Codes expire after 24 hours and work once."
+									: "You do not have access to this action.",
+						409:
+							create || view === "password"
+								? "This email is already in use. Choose a different address."
+								: "This account already exists or the product changed. Sign in or refresh.",
+						429: "Too many attempts. Try again in a minute.",
+					} as Record<string, string>
+				)[status] ?? "Service unavailable. Please retry.",
+			);
+		} finally {
+			lock(false);
+		}
+	}
+	function refresh() {
+		bump((n) => n + 1);
+	}
+	async function load() {
+		const u = await api("me");
+		const manager = u.permissions.includes("accounts.manage");
+		if (
+			!publicPage &&
+			((kind === "admin" && !manager) ||
+				(kind === "staff" && u.role === "Customer"))
+		) {
+			location.replace(u.role === "Customer" ? "/customer" : "/staff");
+			return false;
+		}
+		setUser(u);
+		go(manager && kind === "admin" ? "products" : "configure");
+		return true;
+	}
+	const initialize = useEffectEvent(() => {
+		const registration =
+			new URLSearchParams(location.search).get("create") === "1";
+		if (kind === "staff" && registration)
+			window.history.replaceState(null, "", "/staff");
+		setCreate(kind === "customer" && registration);
+		run(async () => {
+			try {
+				const signedIn = await load().catch((e) => {
+					if (String(e) !== "Error: 401") throw e;
+					return undefined;
+				});
+				if (kind === "admin" && signedIn !== false) {
+					const { available } = await api("auth/owner");
+					allowOwner(available);
+					if (registration && available) {
+						setUser(undefined);
+						setCreate(true);
+					}
+					if (registration && !available) {
+						window.history.replaceState(null, "", "/admin");
+						notify("Owner registration is complete. Sign in to continue.");
+					}
+				}
+			} finally {
+				loaded(true);
+			}
+		});
+	});
+	useEffect(() => {
+		initialize();
+	}, []);
+	function sign(e: FormEvent<HTMLFormElement>) {
+		const data = values(e);
+		if (create && kind === "customer") {
+			data.code = data.code.trim().toLowerCase();
+			if (!/^[a-f0-9]{24}$/.test(data.code)) {
+				report(
+					"Paste the 24-character invitation code generated for your email by the studio.",
+				);
+				return;
+			}
+		}
+		run(async () => {
+			if (create) {
+				if (kind === "admin") {
+					await api("auth/owner", data);
+					allowOwner(false);
+					setCreate(false);
+					window.history.replaceState(null, "", "/admin");
+					await load();
+					return;
+				}
+				await api("auth/register", { ...data, kind });
+				setCreate(false);
+				window.history.replaceState(null, "", `/${kind}`);
+			}
+			await api(kind === "customer" ? "auth/customer" : "auth/login", {
+				email: data.email,
+				password: data.password,
+			});
+			await load();
+		});
+	}
+	function access() {
+		go("access");
+		show(undefined);
+		report("");
+		notify("");
+		if (admin) run(async () => directory(await api("accounts")));
+	}
+	if (user && view === "manage") {
+		const back = () => {
+			go("products");
+			refresh();
+		};
+		return (
+			<FeatureBoundary back={back}>
+				<Catalogue
+					permissions={
+						admin
+							? user.permissions
+							: user.permissions.filter(
+									(p) => p !== "catalogue.write" && p !== "price.edit",
+								)
+					}
+					showroom={user.showroom}
+					back={back}
+				/>
+			</FeatureBoundary>
+		);
+	}
+	return (
+		<div className={user || publicPage ? "studio garage" : "studio"}>
+			<header>
+				<Link href="/showroom">
+					<strong>
+						<i />
+						CarStudio <em>360</em>
+					</strong>
+				</Link>
+				<nav aria-label="Main menu">
+					{ready &&
+						menu.map((k) => (
+							<Link
+								key={k}
+								className={kind === k ? "current" : ""}
+								aria-current={kind === k ? "page" : undefined}
+								href={`/${k}`}
+							>
+								{titles[k]}
+							</Link>
+						))}
+				</nav>
+				<div className="row sessionActions">
+					{user ? (
+						<>
+							<Link href={`/${home}`} title="Return to dashboard">
+								{user.name} · {isAdmin ? "Admin" : user.role}
+							</Link>
+							<button
+								type="button"
+								className="quiet"
+								onClick={() =>
+									run(async () => {
+										await api("auth/logout", {}).catch((e) => {
+											if (e.message !== "401") throw e;
+										});
+										location.replace(`/${home}`);
+									})
+								}
+							>
+								Sign out <LogOut size={16} />
+							</button>
+						</>
+					) : (
+						ready &&
+						publicPage && (
+							<Link className="cta" href="/customer">
+								Sign in
+							</Link>
+						)
+					)}
+				</div>
+			</header>
+			{!ready ? (
+				<p role="status">Loading…</p>
+			) : kind === "showroom" ? (
+				<Configurator demo={!user} />
+			) : kind === "about" || kind === "gallery" || kind === "contact" ? (
+				<StudioInfo page={kind} showroom={user?.showroom} />
+			) : user && kind === "customer" ? (
+				<Configurator />
+			) : !user ? (
+				<div className="entry">
+					<div className="scene">
+						<small>CARSTUDIO 360　 /　 {kind.toUpperCase()}</small>
+						<h2>
+							{kind === "customer" ? "Your collection." : "Your workspace."}
+						</h2>
+					</div>
+					<form
+						onSubmit={sign}
+						className="login"
+						key={create ? "registration" : "login"}
+					>
+						<small>{kind.toUpperCase()} PORTAL</small>
+						<h1>
+							{create
+								? kind === "admin"
+									? "Create admin account"
+									: "Create customer account"
+								: "Sign in"}
+						</h1>
+						<p>
+							{create
+								? kind === "admin"
+									? "Choose the email and password you’ll use to manage your studio."
+									: "Use the email and invitation code provided by your studio."
+								: kind === "staff"
+									? "Use the email and password your admin gave you."
+									: `Continue with your ${kind} account.`}
+						</p>
+						{create && (
+							<label>
+								Full name
+								<input
+									name="name"
+									autoComplete="name"
+									required
+									maxLength={80}
+								/>
+							</label>
+						)}
+						<label>
+							Email address
+							<input
+								type="email"
+								name="email"
+								autoComplete="username"
+								required
+							/>
+						</label>
+						{create && kind === "customer" && (
+							<label>
+								Invitation code
+								<input
+									name="code"
+									required
+									type="password"
+									autoComplete="off"
+									placeholder="Paste the 24-character code"
+									onChange={() => report("")}
+								/>
+							</label>
+						)}
+						<label>
+							Password{create ? " · 12 characters minimum" : ""}
+							<input
+								name="password"
+								type="password"
+								minLength={create ? 12 : 1}
+								maxLength={128}
+								required
+								autoComplete={create ? "new-password" : "current-password"}
+							/>
+						</label>
+						{message && <p role="status">{message}</p>}
+						{error && <p role="alert">{error}</p>}
+						<button type="submit" disabled={busy}>
+							{create ? "Create account" : "Sign in"}
+							<ArrowRight size={18} />
+						</button>
+						{(kind === "customer" || ownerOpen) && (
+							<button
+								type="button"
+								className="switch"
+								onClick={() => {
+									setCreate(!create);
+									window.history.replaceState(
+										null,
+										"",
+										create ? `/${kind}` : `/${kind}?create=1`,
+									);
+									report("");
+								}}
+							>
+								{create ? "Already registered? Sign in" : "Create account"}
+							</button>
+						)}
+					</form>
+				</div>
+			) : (
+				<>
+					<div className="bar dashboardNav">
+						{view !== "configure" && (
+							<div>
+								<small>
+									{user.showroom.toUpperCase()} /{" "}
+									{customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF"}
+								</small>
+								<h1>
+									{view === "vehicles"
+										? "Vehicle directory"
+										: view === "staff"
+											? "Create staff account"
+											: view === "password"
+												? admin
+													? "Email and password"
+													: "Change password"
+												: view === "access"
+													? "Account access"
+													: customer
+														? "Your collection"
+														: "Product inventory"}
+								</h1>
+							</div>
+						)}
+						<nav>
+							{!customer && (
+								<button
+									type="button"
+									className="quiet"
+									onClick={() => {
+										go("configure");
+										report("");
+										notify("");
+									}}
+								>
+									Customize
+								</button>
+							)}
+							{!customer && user.permissions.includes("catalogue.read") && (
+								<button
+									type="button"
+									className="quiet"
+									onClick={() => {
+										go("products");
+										refresh();
+										report("");
+										notify("");
+									}}
+								>
+									Inventory
+								</button>
+							)}
+							{admin && (
+								<button
+									type="button"
+									className="quiet"
+									onClick={() => {
+										go("vehicles");
+										report("");
+										notify("");
+									}}
+								>
+									Vehicles
+								</button>
+							)}{" "}
+							{admin && ownerOpen && (
+								<Link
+									href="/admin?create=1"
+									onClick={() => {
+										setUser(undefined);
+										setCreate(true);
+										report("");
+										notify("");
+									}}
+								>
+									Create account
+								</Link>
+							)}
+							{admin && (
+								<button
+									type="button"
+									onClick={() => {
+										go("staff");
+										report("");
+										notify("");
+									}}
+								>
+									Create staff account
+								</button>
+							)}
+							{!customer &&
+								(!isAdmin || admin) &&
+								user.permissions.includes("catalogue.read") && (
+									<button
+										className="quiet"
+										type="button"
+										onClick={() => {
+											go("password");
+											report("");
+											notify("");
+										}}
+									>
+										{admin ? "Email and password" : "Change password"}
+									</button>
+								)}
+							{allowed && (
+								<button type="button" className="quiet" onClick={access}>
+									<KeyRound size={16} />
+									{admin ? "Accounts" : "Invite customer"}
+								</button>
+							)}
+							{!customer && user.permissions.includes("catalogue.read") && (
+								<button type="button" onClick={() => go("manage")}>
+									{admin ? "Manage catalogue" : "Catalogue"}{" "}
+									<ArrowUpRight size={16} />
+								</button>
+							)}
+						</nav>
+					</div>
+					{error && (
+						<p role="alert">
+							{error} <Link href={`/${kind}`}>Reload ↗</Link>
+						</p>
+					)}
+					{message && <p role="status">{message}</p>}
+					{view === "vehicles" && admin ? (
+						<Vehicles />
+					) : view === "configure" ? (
+						<Configurator />
+					) : view === "staff" && admin ? (
+						<form
+							className="accountForm"
+							key="staff"
+							onSubmit={(e) => {
+								const data = values(e);
+								run(async () => {
+									await api("accounts/staff", data);
+									go("access");
+									show(undefined);
+									notify(
+										`Staff account created for ${data.email}. They can sign in at /staff with the password you chose.`,
+									);
+									directory(await api("accounts"));
+								});
+							}}
+						>
+							<p>
+								Choose a password and share it privately with the staff member.
+								They can change it after signing in.
+							</p>
+							<label>
+								Full name
+								<input required name="name" maxLength={80} autoComplete="off" />
+							</label>
+							<label>
+								Staff email
+								<input required name="email" type="email" autoComplete="off" />
+							</label>
+							<label>
+								Password · 12 characters minimum
+								<input
+									required
+									name="password"
+									type="password"
+									autoComplete="new-password"
+									minLength={12}
+									maxLength={128}
+								/>
+							</label>
+							<button type="submit" disabled={busy}>
+								Save staff account
+							</button>
+						</form>
+					) : view === "password" ? (
+						<form
+							key="password"
+							className="accountForm"
+							onSubmit={(e) => {
+								const data = values(e);
+								if (data.password !== data.confirm) {
+									report("The new passwords do not match.");
+									return;
+								}
+								if (data.password === data.current) {
+									report("Choose a different password.");
+									return;
+								}
+								const email = admin
+									? data.email.trim().toLowerCase()
+									: user.email;
+								if (!data.password && email === user.email) {
+									report("Enter a different email or a new password.");
+									return;
+								}
+								run(async () => {
+									await api("accounts/password", {
+										current: data.current,
+										email: admin ? email : undefined,
+										password: data.password || undefined,
+									});
+									setUser({ ...user, email });
+									go("products");
+									notify(
+										admin
+											? `Login saved. Use ${email} next time. Other sessions have been signed out.`
+											: "Password changed. Other sessions have been signed out.",
+									);
+								});
+							}}
+						>
+							{admin && (
+								<>
+									<p>
+										Use your business email or Gmail address. Choose a separate
+										CarStudio password. Leave the new password fields blank to
+										keep your current password.
+									</p>
+									<label>
+										Login email
+										<input
+											name="email"
+											type="email"
+											defaultValue={user.email}
+											required
+											maxLength={254}
+											autoComplete="username"
+										/>
+									</label>
+								</>
+							)}
+							<label>
+								Current password
+								<input
+									required
+									name="current"
+									type="password"
+									autoComplete="current-password"
+								/>
+							</label>
+							<label>
+								New password · 12 characters minimum
+								<input
+									required={!admin}
+									name="password"
+									type="password"
+									autoComplete="new-password"
+									minLength={12}
+									maxLength={128}
+								/>
+							</label>
+							<label>
+								Confirm new password
+								<input
+									required={!admin}
+									name="confirm"
+									type="password"
+									autoComplete="new-password"
+								/>
+							</label>
+							<button type="submit" disabled={busy}>
+								{admin ? "Save login details" : "Save password"}
+							</button>
+						</form>
+					) : view === "access" ? (
+						<>
+							<form
+								className="invite"
+								onSubmit={(e) => {
+									const data = values(e);
+									show(undefined);
+									run(async () => {
+										const result = await api("accounts/invite", data);
+										show({
+											kind: data.kind,
+											email: data.email,
+											code: result.code,
+										});
+									});
+								}}
+							>
+								<input type="hidden" name="kind" value="customer" />
+								<label>
+									Customer Email address
+									<input required type="email" name="email" />
+								</label>
+								<button disabled={busy} type="submit">
+									Generate customer code
+								</button>
+							</form>
+							{ticket && (
+								<div className="ticket" role="status">
+									<div>
+										{ticket.kind} · {ticket.email}
+									</div>
+									<code>{ticket.code}</code>
+									<button
+										type="button"
+										className="quiet"
+										onClick={async () => {
+											try {
+												await navigator.clipboard.writeText(ticket.code);
+												notify("Invitation code copied");
+											} catch {
+												report("Select and copy the invitation code manually.");
+											}
+										}}
+									>
+										Copy code
+									</button>
+									<div>
+										Registration link ·{" "}
+										<a
+											href={`/${ticket.kind}?create=1`}
+										>{`/${ticket.kind}?create=1`}</a>
+									</div>
+								</div>
+							)}
+							<p className="note">
+								Share the code privately. It works once, for the specified
+								email, within 24 hours. The recipient chooses Create account in
+								their portal.
+							</p>
+							{admin && (
+								<>
+									<label className="find">
+										<Search size={18} />
+										<input
+											type="search"
+											placeholder="Search staff and customers"
+											value={query}
+											onChange={(e) => search(e.target.value)}
+										/>
+									</label>
+									{accounts
+										.filter((a) =>
+											[a.name, a.email, a.role, a.kind]
+												.join(" ")
+												.toLowerCase()
+												.includes(query.toLowerCase()),
+										)
+										.map((a) => (
+											<div className="row member" key={a.id}>
+												<div>
+													<h3>
+														{a.name} · {a.role}
+													</h3>
+													{a.email}
+												</div>
+												<button
+													type="button"
+													className="quiet"
+													disabled={busy}
+													onClick={() =>
+														run(async () => {
+															await api("accounts/toggle", {
+																id: a.id,
+																kind: a.kind,
+																active: !a.active,
+															});
+															directory(await api("accounts"));
+														})
+													}
+												>
+													{a.active ? "Disable" : "Reactivate"}
+												</button>
+											</div>
+										))}
+								</>
+							)}
+						</>
+					) : (
+						<Inventory key={revision} admin={Boolean(admin)} />
+					)}
+				</>
+			)}
+		</div>
+	);
+}

@@ -8,6 +8,7 @@ import type { PoolClient } from "pg";
 type Connection = Pick<PoolClient, "query">;
 import {
 	codes,
+	vehicleIdentity,
 	command,
 	fields,
 	validate,
@@ -88,6 +89,23 @@ export async function write(c: Connection, u: User, input: unknown) {
 				throw new BadRequestException(
 					"Check fields. Codes and units are permanent.",
 				);
+			if (cmd.kind === "vehicle") {
+				const same = (r: Row) =>
+					vehicleIdentity.every(
+						(k) =>
+							(r.data[k] || "").toLowerCase() === (d[k] || "").toLowerCase(),
+					);
+				if (active.some((r) => r.kind === "vehicle" && r.id !== id && same(r)))
+					throw new ConflictException("Duplicate vehicle");
+				if (
+					current &&
+					!same(current) &&
+					active.some((r) => r.data.vehicle === id)
+				)
+					throw new ConflictException(
+						"Add a new variant or remove linked rules before changing fit details",
+					);
+			}
 			for (const key of ["parent", "vehicle"]) {
 				if (!d[key]) continue;
 				let target = active.find((r) => r.id === d[key]);

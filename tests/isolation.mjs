@@ -1,3 +1,4 @@
+import { checkPortals } from "./portals.mjs";
 // Run against an isolated restore in the project's local Docker cluster.
 import { strict as assert } from "node:assert";
 import { spawn, execFileSync } from "node:child_process";
@@ -126,7 +127,7 @@ try {
 		403,
 	);
 	const create = async (kind, data) => {
-		const r = await call("v1/catalogue", manager, {
+		const r = await call("v1/catalogue", owner, {
 			action: "save",
 			kind,
 			data,
@@ -134,6 +135,45 @@ try {
 		assert.equal(r.status, 201);
 		return (await r.json()).id;
 	};
+	await checkPortals(call, owner, create);
+	const original = "owner@north.example";
+	const { password: current, secret } = login[original];
+	const email = `${crypto.randomUUID()}@example.org`;
+	const password = crypto.randomUUID();
+	const change = (cookie, body) => call("accounts/password", cookie, body);
+	assert.equal(
+		(
+			await change(sales, {
+				email,
+				current: login["sales@north.example"].password,
+			})
+		).status,
+		403,
+	);
+	assert.equal(
+		(await change(owner, { email, current: crypto.randomUUID() })).status,
+		401,
+	);
+	assert.equal(
+		(await change(owner, { email: "sales@north.example", current })).status,
+		409,
+	);
+	assert.equal((await change(owner, { email, current })).status, 201);
+	assert.equal((await (await call("me", owner)).json()).email, email);
+	assert.equal((await change(owner, { email, password, current })).status, 201);
+	const otp = new TOTP({ secret }).generate({ timestamp: Date.now() + 30000 });
+	assert.equal(
+		(await call("auth/login", "", { email: original, password: current, otp }))
+			.status,
+		401,
+	);
+	assert.equal(
+		(await call("auth/login", "", { email, password, otp })).status,
+		201,
+	);
+	console.log(
+		"PASS owner email change, duplicate rejection, staff restriction and sign-in with new credentials",
+	);
 	const parent = await create("category", { code: name, name: "Demo" });
 	const id = await create("sku", {
 		parent,
@@ -162,7 +202,7 @@ try {
 	const legacy = await (await call("catalogue", sales)).json();
 	assert.equal(legacy.rows.find((r) => r.id === id).quantity, "7.000");
 	assert.equal(
-		(await call("v1/catalogue", manager, { action: "archive", id, version: 1 }))
+		(await call("v1/catalogue", owner, { action: "archive", id, version: 1 }))
 			.status,
 		409,
 	);

@@ -1,5 +1,6 @@
 "use client";
 import { FeatureBoundary } from "./boundary";
+import Link from "next/link";
 import Catalogue from "./catalogue";
 import { useState, useEffect, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole, LogOut, UsersRound } from "lucide-react";
@@ -113,6 +114,9 @@ export default function Page() {
 				<small>01 / 01　 •　 STUDIO OPERATIONS</small>
 			</section>
 			<article>
+				<Link href="/showroom" style={{ color: "#cdff54" }}>
+					Showroom &amp; account portals ↗
+				</Link>
 				{user ? (
 					<div>
 						<small>
@@ -157,7 +161,16 @@ export default function Page() {
 							<LockKeyhole size={15} /> STAFF PORTAL
 						</small>
 						<h1>Sign in</h1>
-						<p>Use your showroom account to continue.</p>
+						<Link href="/admin">Admin sign in</Link> ·{" "}
+						<Link href="/admin?create=1">Create account ↗</Link>
+						<div className="guest">
+							<Link href="/demo">
+								Try demo as guest <ArrowRight size={18} />
+							</Link>
+							<span>
+								No account needed. Explore a read-only sample catalogue.
+							</span>
+						</div>
 						<Field
 							label="Work email"
 							name="email"

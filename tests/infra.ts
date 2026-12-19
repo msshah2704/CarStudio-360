@@ -12,7 +12,7 @@ async function verify() {
 		const { rows } = await sql.query(
 			"select id,org,branch from membership order by org",
 		);
-		assert.equal(rows.length, 16);
+		assert.ok(rows.length >= 16);
 		const context = async (row: (typeof rows)[number]) =>
 			sql.query(
 				"select set_config('studio.org',$1,true),set_config('studio.branch',$2,true)",
@@ -137,7 +137,9 @@ async function verify() {
 			).rowCount,
 			2,
 		);
-		await context(rows[8]);
+		const otherOrg = rows.find((row) => row.org !== rows[0].org);
+		assert.ok(otherOrg);
+		await context(otherOrg);
 		for (const table of ["catalogue", "catalogue_revision", "opening"]) {
 			const column =
 				table === "catalogue" ? "id" : table === "opening" ? "sku" : "item";

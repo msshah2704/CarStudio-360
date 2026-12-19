@@ -1,6 +1,8 @@
 import { z } from "zod";
 export const kinds = [
 	"vehicle",
+	"company",
+	"model",
 	"category",
 	"sku",
 	"service",
@@ -11,6 +13,8 @@ export const kinds = [
 export type Kind = (typeof kinds)[number];
 export const names: Record<Kind, string> = {
 	vehicle: "Vehicles",
+	company: "Companies",
+	model: "Car models",
 	category: "Categories",
 	sku: "Products",
 	service: "Services",
@@ -41,7 +45,7 @@ export const units = [
 	"millilitre",
 ];
 export const decimal = /^(0|[1-9]\d{0,11})(\.\d{1,3})?$/;
-const price = /^(0|[1-9]\d{0,11})(\.\d{1,2})?$/;
+export const price = /^(0|[1-9]\d{0,11})(\.\d{1,2})?$/;
 type Field = {
 	label: string;
 	optional?: boolean;
@@ -62,6 +66,8 @@ const commercial = {
 	image: optional("Image reference"),
 };
 export const fields: Record<Kind, Record<string, Field>> = {
+	company: { ...basics },
+	model: { ...basics, make: { label: "Company" } },
 	vehicle: {
 		...basics,
 		make: { label: "Manufacturer" },
@@ -70,6 +76,14 @@ export const fields: Record<Kind, Record<string, Field>> = {
 		year: { label: "Year", pattern: /^(19|20)\d\d$/ },
 		variant: { label: "Variant" },
 		colour: { label: "Paint" },
+		engine: optional("Engine"),
+		fuel: optional("Fuel"),
+		transmission: optional("Transmission"),
+		drive: optional("Drivetrain"),
+		seats: optional("Seats"),
+		doors: optional("Doors"),
+		body: optional("Body style"),
+		notes: optional("Details"),
 		interior: optional("Interior"),
 		spec: optional("Technical fit code"),
 		angles: optional("View angles"),
@@ -81,6 +95,9 @@ export const fields: Record<Kind, Record<string, Field>> = {
 	},
 	sku: {
 		...commercial,
+		tags: optional("Accessory tags"),
+		fitMode: { ...optional("Vehicle matching"), choices: ["Tagged", "Rules"] },
+		description: optional("Description"),
 		product: { label: "Product family" },
 		brand: { label: "Brand" },
 		variant: { label: "Variant" },
@@ -96,6 +113,7 @@ export const fields: Record<Kind, Record<string, Field>> = {
 		components: { label: "Item codes (comma separated, one each)" },
 	},
 	fit: {
+		vehicle: { label: "Exact vehicle", target: ["vehicle"], optional: true },
 		parent: { label: "Item", target: ["sku", "service"] },
 		decision: { label: "Decision", choices: ["Allow", "Deny"] },
 		make: optional("Manufacturer"),
@@ -171,3 +189,21 @@ export function validate(kind: Kind, input: Row["data"]) {
 }
 export const codes = (d: Row["data"]) =>
 	d.components?.split(",").map((s) => s.trim().toLowerCase()) ?? [];
+
+export const vehicleIdentity = [
+	"make",
+	"model",
+	"year",
+	"generation",
+	"variant",
+	"colour",
+	"spec",
+	"interior",
+	"engine",
+	"fuel",
+	"transmission",
+	"drive",
+	"seats",
+	"doors",
+	"body",
+];

@@ -16,6 +16,7 @@ services:
     image: redis:7-alpine
     ports: ["127.0.0.1:56379:6379"]
   identity:
+    restart: "on-failure:5"
     build:
       context: .
       dockerfile: infrastructure/docker/Dockerfile

@@ -83,9 +83,13 @@ async function seed() {
 		await db.query(`
 INSERT INTO role_permission
 SELECT org,id,'catalogue.read' FROM role WHERE name IN ('Owner','Administrator','Manager','Sales','Technician','Inventory')
-UNION ALL SELECT org,id,'catalogue.write' FROM role WHERE name IN ('Owner','Administrator','Manager')
+UNION ALL SELECT org,id,'catalogue.write' FROM role WHERE name IN ('Owner','Administrator')
 UNION ALL SELECT org,id,'stock.count' FROM role WHERE name IN ('Inventory','Manager')
-UNION ALL SELECT org,id,'stock.open' FROM role WHERE name='Owner';
+UNION ALL SELECT org,id,'stock.open' FROM role WHERE name='Owner'
+UNION ALL SELECT org,id,'accounts.manage' FROM role WHERE name IN ('Owner','Administrator')
+UNION ALL SELECT org,id,'customers.invite' FROM role WHERE name IN ('Owner','Administrator','Sales','Manager','Inventory')
+UNION ALL SELECT org,id,'price.edit' FROM role WHERE name IN ('Owner','Administrator');
+
 
 `);
 		await db.query("commit");

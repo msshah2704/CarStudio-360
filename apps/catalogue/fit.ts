@@ -15,6 +15,7 @@ export function resolveFit(rows: Row[], vehicle: Row) {
 			.map((r) => r.data)
 			.filter(
 				(d) =>
+					(!d.vehicle || d.vehicle === vehicle.id) &&
 					["make", "model", "generation", "variant"].every(
 						(k) => !d[k] || d[k].toLowerCase() === v[k].toLowerCase(),
 					) &&
@@ -22,11 +23,21 @@ export function resolveFit(rows: Row[], vehicle: Row) {
 					(!d.to || d.to >= v.year) &&
 					(!d.spec || !v.spec || d.spec === v.spec),
 			);
-		const status = rules.some((d) => d.decision === "Deny")
-			? "Excluded"
-			: !rules.length || rules.some((d) => d.condition || (d.spec && !v.spec))
-				? "Review"
-				: "Compatible";
+		const untagged =
+			item.data.fitMode === "Tagged" &&
+			!rules.some(
+				(d) =>
+					d.vehicle === vehicle.id &&
+					d.evidence === "Studio selection" &&
+					d.decision === "Allow" &&
+					!d.condition,
+			);
+		const status =
+			untagged || rules.some((d) => d.decision === "Deny")
+				? "Excluded"
+				: !rules.length || rules.some((d) => d.condition || (d.spec && !v.spec))
+					? "Review"
+					: "Compatible";
 		const rate = active.find(
 			(r) =>
 				r.kind === "rate" &&

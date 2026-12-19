@@ -61,3 +61,93 @@ it("validates exact quantities and rejects malformed or injected records", () =>
 		}),
 	).toBeUndefined();
 });
+import { resolveFit as studioFit } from "../apps/catalogue/fit";
+it("keeps Thar seat covers specific to tagged years and variants despite broad rules", () => {
+	const car = {
+		...vehicle,
+		id: "new",
+		data: { ...vehicle.data, model: "Thar", year: "2026" },
+	};
+	const part = { ...sku, data: { ...sku.data, fitMode: "Tagged" } };
+	const broad = row("fit", { decision: "Allow", parent: "sku", model: "Thar" });
+	const tag = row("fit", {
+		decision: "Allow",
+		parent: "sku",
+		vehicle: "new",
+		evidence: "Studio selection",
+	});
+	for (const resolve of [studioFit, resolveFit]) {
+		const rows = [part, broad, tag];
+		expect(resolve(rows, car).sku.status).toBe("Compatible");
+		expect(
+			resolve(rows, {
+				...car,
+				id: "earlier",
+				data: { ...car.data, year: "2025" },
+			}).sku.status,
+		).toBe("Excluded");
+		expect(
+			resolve(rows, {
+				...car,
+				id: "other",
+				data: { ...car.data, variant: "LX" },
+			}).sku.status,
+		).toBe("Excluded");
+		expect(resolve([part, broad], car).sku.status).toBe("Excluded");
+		expect(
+			resolve([...rows, row("fit", { parent: "sku", decision: "Deny" })], car)
+				.sku.status,
+		).toBe("Excluded");
+	}
+});
+import { previewCsv, vehicleCsv } from "../apps/web/app/vehicle-csv";
+it("round trips company, model and variant details including multiline fields and spreadsheet escapes", () => {
+	const rows = [
+		row("company", { name: "Example", code: "CO" }),
+		row("model", { name: "One", make: "Example", code: "MO" }),
+		row("vehicle", {
+			...vehicle.data,
+			name: "One S",
+			code: "V",
+			colour: "Blue",
+			notes: '=sample, "test"\nsecond line',
+			image: "photo:example",
+		}),
+	];
+	const csv = vehicleCsv(rows);
+	expect(csv).toContain("'=sample");
+	expect(previewCsv(csv, rows)).toEqual({
+		skipped: 3,
+		changes: [],
+		errors: [],
+	});
+	const edit = previewCsv(csv.replace("second line", "updated"), rows);
+	expect(edit.changes[0].data.notes).toContain("updated");
+	expect(edit.changes[0].data.image).toBe("photo:example");
+	expect(
+		previewCsv(csv.replace("2025", "2026"), [
+			...rows,
+			row("fit", { vehicle: "vehicle" }),
+		]).errors[0],
+	).toContain("Linked");
+	expect(
+		previewCsv(
+			csv,
+			rows.map((r) => ({ ...r, version: 2 })),
+		).errors,
+	).toHaveLength(3);
+});
+it("previews mixed new rows, rejects malformed records and detects duplicates", () => {
+	const csv =
+		"Company,Model,Generation,Year,Variant,Colour\nExample,,,,,\nExample,One,,,,\nExample,One,B,2026,LX,Red";
+	expect(previewCsv(csv, []).changes.map((r) => r.kind)).toEqual([
+		"company",
+		"model",
+		"vehicle",
+	]);
+	expect(
+		previewCsv(`${csv}\nExample,One,B,2026,LX,Red`, []).errors[0],
+	).toContain("Duplicate");
+	expect(previewCsv(csv.replace("2026", "oops"), []).errors).toHaveLength(1);
+	expect(() => previewCsv('company\n"missing', [])).toThrow();
+});

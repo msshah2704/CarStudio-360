@@ -9,6 +9,7 @@ import {
 	type Row,
 } from "../../../packages/validation/catalogue";
 import "./catalogue.css";
+import { preview, samples } from "./demo/samples";
 type Result = {
 	rows: Row[];
 	fit: Record<string, { price: string; status: string; reasons: string[] }>;
@@ -19,32 +20,37 @@ const title = (r: Row) =>
 		.join(" · ");
 export default function Catalogue({
 	permissions,
+	demo = false,
 	showroom,
 	back,
 }: {
 	permissions: string[];
+	demo?: boolean;
 	showroom: string;
 	back: () => void;
 }) {
-	const [kind, select] = useState<Kind>("vehicle"),
-		[vehicle, choose] = useState(""),
+	const [kind, select] = useState<Kind>(demo ? "sku" : "vehicle"),
+		[vehicle, choose] = useState(demo ? "sport" : ""),
 		[query, search] = useState("");
-	const [result, set] = useState<Result>(),
+	const [liveResult, set] = useState<Result>(),
 		[editing, edit] = useState<Row | null>(),
 		[archived, toggle] = useState(false);
 	const [error, report] = useState(""),
 		[busy, lock] = useState(false),
 		[revision, reload] = useState(0);
-	const write = Boolean(result) && permissions.includes("catalogue.write");
+	const result = demo ? preview(vehicle) : liveResult;
+	const write =
+		!demo && Boolean(result) && permissions.includes("catalogue.write");
 	type Balances = Record<
 		string,
 		Pick<Row, "quantity" | "pending" | "own" | "requested">
 	>;
-	const [stock, display] = useState<Balances>(),
+	const [liveStock, display] = useState<Balances>(),
 		[stockError, warn] = useState(""),
 		[stockVersion, refresh] = useState(0),
 		[failed, fail] = useState("");
 	useEffect(() => {
+		if (demo) return;
 		const abort = new AbortController();
 		display(undefined);
 		warn("");
@@ -69,8 +75,9 @@ export default function Catalogue({
 					warn("Inventory unavailable. Stock unknown.");
 			});
 		return () => abort.abort();
-	}, [stockVersion, revision]);
+	}, [demo, stockVersion, revision]);
 	useEffect(() => {
+		if (demo) return;
 		const abort = new AbortController();
 		set(undefined);
 		fail("");
@@ -97,8 +104,12 @@ export default function Catalogue({
 				if (!abort.signal.aborted) fail("Catalogue unavailable.");
 			});
 		return () => abort.abort();
-	}, [vehicle, revision]);
+	}, [demo, vehicle, revision]);
+	const stock = demo
+		? Object.fromEntries(samples.map((r) => [r.id, { quantity: r.quantity }]))
+		: liveStock;
 	async function submit(body: object) {
+		if (demo) return;
 		report("");
 		lock(true);
 		try {
@@ -149,11 +160,22 @@ export default function Catalogue({
 		<div className="catalog">
 			<header>
 				<Button onClick={back}>
-					<ArrowLeft size={18} /> Staff portal
+					<ArrowLeft size={18} /> {demo ? "Exit demo" : "Staff portal"}
 				</Button>
+				{demo && (
+					<a href="/admin?create=1" style={{ color: "#cdff54" }}>
+						Create admin account ↗
+					</a>
+				)}
 				<small>{showroom}</small>
 			</header>
 			<h1>Catalogue</h1>
+			{demo && (
+				<p>
+					Sample prices, stock and fitment. Switch vehicles to compare
+					accessories and service rates.
+				</p>
+			)}
 			<nav>
 				{kinds.map((k) => (
 					<Button
@@ -286,6 +308,7 @@ export default function Catalogue({
 										id={key}
 										name={key}
 										required={!f.optional}
+										placeholder={key === "image" ? "https://…" : undefined}
 										maxLength={250}
 										readOnly={!!editing && ["code", "unit"].includes(key)}
 										defaultValue={editing?.data[key]}
@@ -316,6 +339,7 @@ export default function Catalogue({
 						<div className="card" key={r.id}>
 							<small>{d.code ?? ref(d.parent)}</small>
 							<h2>{d.name || d.decision || ref(d.vehicle)}</h2>
+							{!f && d.price && <p>₹{d.price}</p>}
 							{f && (
 								<p>
 									<b>{f.status}</b> · ₹{f.price} {f.reasons.join(" / ")}
