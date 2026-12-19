@@ -1,4 +1,6 @@
 import "reflect-metadata";
+import { Query } from "@nestjs/common";
+import { list, write } from "./catalogue";
 import { NestFactory } from "@nestjs/core";
 import {
 	Controller,
@@ -114,6 +116,15 @@ function authorized(
 }
 @Controller("api")
 class Api {
+	@Get("catalogue")
+	catalogue(@Req() req: IncomingMessage, @Query("vehicle") vehicle?: string) {
+		return authorized(req, "catalogue.read", (c, u) => list(c, u, vehicle));
+	}
+	@Post("catalogue")
+	change(@Req() req: IncomingMessage & { body: unknown }) {
+		check(req);
+		return authorized(req, "catalogue.read", (c, u) => write(c, u, req.body));
+	}
 	@Post("auth/login")
 	async signIn(
 		@Req() req: IncomingMessage & { body: unknown; ip: string },

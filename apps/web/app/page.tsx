@@ -1,4 +1,5 @@
 "use client";
+import Catalogue from "./catalogue";
 import { useState, useEffect, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole, LogOut, UsersRound } from "lucide-react";
 import { Button, Field } from "../../../packages/ui";
@@ -26,6 +27,7 @@ export default function Page() {
 	const [user, setUser] = useState<Staff>(),
 		[error, setError] = useState(""),
 		[busy, setBusy] = useState(true);
+	const [show, setShow] = useState(false);
 	const [team, setTeam] = useState<Staff[]>([]);
 	useEffect(() => {
 		request("me")
@@ -59,6 +61,14 @@ export default function Page() {
 			setUser(await request("me"));
 		});
 	}
+	if (show && user)
+		return (
+			<Catalogue
+				permissions={user.permissions}
+				showroom={user.showroom}
+				back={() => setShow(false)}
+			/>
+		);
 	return (
 		<main>
 			<section>
@@ -101,6 +111,9 @@ export default function Page() {
 						</small>
 						<h1>{user.name}</h1>
 						<p>Your staff session is active.</p>
+						{user.permissions.includes("catalogue.read") && (
+							<Button onClick={() => setShow(true)}>Open catalogue</Button>
+						)}
 						{user.permissions.includes("team.read") && (
 							<Button
 								disabled={busy}

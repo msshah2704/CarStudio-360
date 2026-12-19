@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -45,27 +46,32 @@ model login_session {
 }
 
 model membership {
-  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  org           String          @db.Uuid
-  branch        String          @db.Uuid
-  employee_id   String          @db.Uuid
-  role_id       String          @db.Uuid
-  active        Boolean         @default(true)
-  audit         audit[]
-  login_session login_session[]
-  showroom      showroom        @relation(fields: [org, branch], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
-  employee      employee        @relation(fields: [org, employee_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
-  role          role            @relation(fields: [org, role_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  id                                               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org                                              String               @db.Uuid
+  branch                                           String               @db.Uuid
+  employee_id                                      String               @db.Uuid
+  role_id                                          String               @db.Uuid
+  active                                           Boolean              @default(true)
+  audit                                            audit[]
+  catalogue_revision                               catalogue_revision[]
+  count_request_count_request_actorTomembership    count_request[]      @relation("count_request_actorTomembership")
+  count_request_count_request_reviewerTomembership count_request[]      @relation("count_request_reviewerTomembership")
+  login_session                                    login_session[]
+  showroom                                         showroom             @relation(fields: [org, branch], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  employee                                         employee             @relation(fields: [org, employee_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  role                                             role                 @relation(fields: [org, role_id], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  opening                                          opening[]
 
   @@unique([branch, employee_id])
 }
 
 model organization {
-  id       String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name     String
-  employee employee[]
-  role     role[]
-  showroom showroom[]
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  catalogue catalogue[]
+  employee  employee[]
+  role      role[]
+  showroom  showroom[]
 }
 
 model permission {
@@ -97,12 +103,14 @@ model role_permission {
 }
 
 model showroom {
-  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  org          String       @db.Uuid
-  name         String
-  audit        audit[]
-  membership   membership[]
-  organization organization @relation(fields: [org], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org           String          @db.Uuid
+  name          String
+  audit         audit[]
+  count_request count_request[]
+  membership    membership[]
+  opening       opening[]
+  organization  organization    @relation(fields: [org], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([org, id])
 }
@@ -116,4 +124,84 @@ model staff {
   last_step BigInt?
   active    Boolean    @default(true)
   employee  employee[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model catalogue {
+  id                                               String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org                                              String               @db.Uuid
+  kind                                             String
+  data                                             Json
+  parent                                           String?              @db.Uuid
+  vehicle                                          String?              @db.Uuid
+  version                                          Int                  @default(1)
+  archived                                         Boolean              @default(false)
+  organization                                     organization         @relation(fields: [org], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  catalogue_catalogue_org_parentTocatalogue        catalogue?           @relation("catalogue_org_parentTocatalogue", fields: [org, parent], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  other_catalogue_catalogue_org_parentTocatalogue  catalogue[]          @relation("catalogue_org_parentTocatalogue")
+  catalogue_catalogue_org_vehicleTocatalogue       catalogue?           @relation("catalogue_org_vehicleTocatalogue", fields: [org, vehicle], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  other_catalogue_catalogue_org_vehicleTocatalogue catalogue[]          @relation("catalogue_org_vehicleTocatalogue")
+  catalogue_revision                               catalogue_revision[]
+  count_request                                    count_request[]
+  opening                                          opening[]
+
+  @@unique([org, id])
+  @@unique([org, parent, vehicle], map: "rate", where: raw("((kind = 'rate'::text) AND (NOT archived))"))
+  @@index([org, kind, archived], map: "catalogue_kind")
+  @@index([org, parent], map: "catalogue_parent")
+  @@index([org, vehicle], map: "catalogue_vehicle")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model catalogue_revision {
+  org        String     @db.Uuid
+  item       String     @db.Uuid
+  version    Int
+  snapshot   Json
+  actor      String     @db.Uuid
+  created    DateTime   @default(now()) @db.Timestamptz(6)
+  membership membership @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  catalogue  catalogue  @relation(fields: [org, item], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([item, version])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model opening {
+  org        String     @db.Uuid
+  branch     String     @db.Uuid
+  sku        String     @db.Uuid
+  quantity   Decimal    @db.Decimal(16, 3)
+  actor      String     @db.Uuid
+  created    DateTime   @default(now()) @db.Timestamptz(6)
+  membership membership @relation(fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  showroom   showroom   @relation(fields: [org, branch], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  catalogue  catalogue  @relation(fields: [org, sku], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([branch, sku])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model count_request {
+  id                                            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org                                           String      @db.Uuid
+  branch                                        String      @db.Uuid
+  sku                                           String      @db.Uuid
+  quantity                                      Decimal     @db.Decimal(16, 3)
+  version                                       Int
+  actor                                         String      @db.Uuid
+  created                                       DateTime    @default(now()) @db.Timestamptz(6)
+  reviewer                                      String?     @db.Uuid
+  approved                                      Boolean?
+  reviewed                                      DateTime?   @db.Timestamptz(6)
+  membership_count_request_actorTomembership    membership  @relation("count_request_actorTomembership", fields: [actor], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  showroom                                      showroom    @relation(fields: [org, branch], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  catalogue                                     catalogue   @relation(fields: [org, sku], references: [org, id], onDelete: NoAction, onUpdate: NoAction)
+  membership_count_request_reviewerTomembership membership? @relation("count_request_reviewerTomembership", fields: [reviewer], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([branch, sku], map: "pending_count", where: raw("(reviewer IS NULL)"))
 }

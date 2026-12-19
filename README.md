@@ -41,3 +41,7 @@ pnpm build
 pnpm infra
 pnpm e2e
 ~~~
+
+## M2 catalogue
+
+See [M2 review and walkthrough](docs/M2.md). Existing M1 checkouts should start Docker, run `pnpm migrate` and `pnpm generate` at the repository root before `pnpm dev`. Existing staff accounts remain valid.

@@ -80,6 +80,14 @@ async function seed() {
 			mode: 0o600,
 			flag: "wx",
 		});
+		await db.query(`
+INSERT INTO role_permission
+SELECT org,id,'catalogue.read' FROM role WHERE name IN ('Owner','Administrator','Manager','Sales','Technician','Inventory')
+UNION ALL SELECT org,id,'catalogue.write' FROM role WHERE name IN ('Owner','Administrator','Manager')
+UNION ALL SELECT org,id,'stock.count' FROM role WHERE name IN ('Inventory','Manager')
+UNION ALL SELECT org,id,'stock.open' FROM role WHERE name='Owner';
+
+`);
 		await db.query("commit");
 	} finally {
 		await db.end();

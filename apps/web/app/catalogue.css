@@ -1,0 +1,102 @@
+.catalog {
+	max-width: 1250px;
+	margin: auto;
+	padding: 32px 5%;
+	overflow-wrap: anywhere;
+}
+.catalog header,
+.catalog nav,
+.tools,
+.tools label {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.catalog header {
+	justify-content: space-between;
+}
+.catalog button,
+.catalog select {
+	background: #23282d;
+	color: white;
+	width: auto;
+	max-width: 100%;
+	margin: 0;
+	font-size: 14px;
+	padding: 12px 16px;
+	border-radius: 10px;
+	display: inline-flex;
+	align-items: center;
+}
+.catalog button:hover,
+.catalog button[aria-pressed="true"] {
+	background: #354047;
+	color: #ceff57;
+}
+.catalog .primary {
+	background: #ceff57;
+	color: #141818;
+}
+.catalog nav {
+	padding: 20px 0;
+	border-bottom: 1px solid #384045;
+}
+.tools {
+	margin: 22px 0;
+}
+.tools label {
+	flex: 1;
+	flex-wrap: nowrap;
+	margin: 0;
+}
+.tools input {
+	margin: 0;
+	min-width: 150px;
+}
+.inputs,
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+	gap: 16px;
+	margin-bottom: 20px;
+}
+.catalog form,
+.card {
+	padding: 22px;
+	background: #191e22;
+	border: 1px solid #32393d;
+	border-radius: 16px;
+	margin-bottom: 16px;
+	min-width: 0;
+}
+.catalog form select {
+	display: block;
+	width: 100%;
+	margin-top: 8px;
+	height: 50px;
+}
+.catalog h2 {
+	font-size: 22px;
+	font-weight: 600;
+	margin: 10px 0;
+}
+.catalog b {
+	color: #ceff57;
+}
+.catalog details {
+	margin: 16px 0;
+	color: #bfc6ca;
+	line-height: 1.7;
+}
+.catalog summary {
+	cursor: pointer;
+}
+.card form {
+	margin: 16px 0 0;
+	padding: 0;
+	border: none;
+}
+.card input {
+	margin-bottom: 10px;
+}

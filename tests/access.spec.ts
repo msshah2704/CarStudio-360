@@ -19,6 +19,22 @@ test("staff session, responsive layout and revocation", async ({ page }) => {
 		(c) => c.name === "studio",
 	);
 	expect(cookie?.httpOnly).toBeTruthy();
+	await page.getByText("Open catalogue").click();
+	await expect(page.getByRole("status")).toContainText("records");
+	await expect(page.getByText("Add record")).toHaveCount(0);
+	expect(
+		(
+			await page.request.post("/api/catalogue", {
+				headers,
+				data: {
+					action: "save",
+					kind: "category",
+					data: { code: "DENIED", name: "Forbidden" },
+				},
+			})
+		).status(),
+	).toBe(403);
+	await page.getByText("Staff portal").click();
 	await page.getByText("Sign out").click();
 	await expect(page.getByRole("heading")).toHaveText("Sign in");
 	expect(
@@ -29,7 +45,8 @@ test("staff session, responsive layout and revocation", async ({ page }) => {
 		).status(),
 	).toBe(401);
 });
-test("MFA, CSRF, replay and branch isolation", async ({ request }) => {
+test("MFA, CSRF, replay and branch isolation", async ({ page }) => {
+	const request = page.request;
 	const email = "owner@north.example";
 	const { password, secret } = people[email];
 	const data = { email, password };
@@ -40,6 +57,11 @@ test("MFA, CSRF, replay and branch isolation", async ({ request }) => {
 	const options = { headers, data: { ...data, otp } };
 	expect((await request.post(path, options)).status()).toBe(201);
 	expect((await request.post(path, options)).status()).toBe(401);
+	await page.goto("/");
+	await page.getByText("Open catalogue").click();
+	await page.getByText("Products", { exact: true }).click();
+	await page.getByText("Add record").click();
+	await expect(page.getByLabel("Base unit")).toBeVisible();
 	const team = await (await request.get("/api/team?branch=South")).json();
 	expect(team).toHaveLength(8);
 	for (const person of team) expect(person.name).toMatch(/^North /);
