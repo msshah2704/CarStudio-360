@@ -1,0 +1,7 @@
+{
+	"name": "@studio/contracts",
+	"private": true,
+	"dependencies": {
+		"zod": "4"
+	}
+}

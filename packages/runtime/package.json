@@ -1,0 +1,11 @@
+{
+  "name": "@studio/runtime",
+  "private": true,
+  "dependencies": {
+    "@nestjs/common": "12",
+    "pino": "10",
+    "pg": "8",
+    "zod": "4",
+    "@studio/contracts": "workspace:*"
+  }
+}

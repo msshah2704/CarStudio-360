@@ -2,7 +2,13 @@
 	"name": "@studio/worker",
 	"private": true,
 	"scripts": {
-		"dev": "tsx --env-file=../../.env main.ts",
-		"build": "tsc -p tsconfig.json"
+		"build": "tsc -p tsconfig.json",
+		"dev": "tsx --env-file=../../.env.worker main.ts"
+	},
+	"dependencies": {
+		"bullmq": "5",
+		"pg": "8",
+		"pino": "10",
+		"@studio/runtime": "workspace:*"
 	}
 }

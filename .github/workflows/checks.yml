@@ -1,4 +1,4 @@
-name: Foundation
+name: Service verification
 on: [pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -8,6 +8,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -15,8 +17,9 @@ jobs:
       - run: |
           node infrastructure/docker/local-env.mjs
           pnpm install --frozen-lockfile
-          docker compose up -d --wait
+          docker compose up -d --wait postgres redis
           pnpm migrate
+          pnpm services
           sh packages/db/provision.sh
           pnpm generate
           pnpm seed
@@ -25,5 +28,13 @@ jobs:
           pnpm test
           pnpm build
           pnpm infra
+          node tests/isolation.mjs
           pnpm exec playwright install --with-deps chromium
           pnpm e2e
+      - name: Build affected images without publishing
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          for service in $(node infrastructure/scripts/affected.mjs "$BASE"); do
+            docker compose build "$service"
+          done

@@ -67,3 +67,33 @@ test("MFA, CSRF, replay and branch isolation", async ({ page }) => {
 	for (const person of team) expect(person.name).toMatch(/^North /);
 	expect((await request.get("/api/audit")).status()).toBe(200);
 });
+
+test("inventory fallback preserves catalogue and navigation", async ({
+	page,
+}) => {
+	const email = "sales@south.example";
+	await page.request.post("/api/auth/login", {
+		headers,
+		data: { email, password: people[email].password },
+	});
+	await page.route("**/api/v1/inventory*", (route) =>
+		route.fulfill({ status: 503, json: { code: "SERVICE_UNAVAILABLE" } }),
+	);
+	await page.goto("/");
+	await page.getByText("Open catalogue").click();
+	await expect(
+		page.getByRole("alert").filter({ hasText: "Stock unknown" }),
+	).toContainText("Stock unknown");
+	await expect(page.getByRole("status")).toContainText("records");
+	await page.unroute("**/api/v1/inventory*");
+	const recovered = page.waitForResponse(
+		(r) => r.url().includes("/api/v1/inventory") && r.ok(),
+	);
+	await page.getByRole("button", { name: "Retry inventory" }).click();
+	await recovered;
+	await expect(
+		page.getByRole("alert").filter({ hasText: "Stock unknown" }),
+	).toHaveCount(0);
+	await page.getByText("Staff portal").click();
+	await expect(page.getByRole("heading")).toHaveText("South Sales");
+});

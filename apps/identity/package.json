@@ -1,0 +1,21 @@
+{
+	"name": "@studio/identity",
+	"private": true,
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"dev": "tsx --env-file=../../.env.identity main.ts"
+	},
+	"dependencies": {
+		"@nestjs/common": "12",
+		"@nestjs/core": "12",
+		"@nestjs/platform-express": "12",
+		"reflect-metadata": "0.2",
+		"rxjs": "7",
+		"@nestjs/swagger": "latest",
+		"@studio/runtime": "workspace:*",
+		"pg": "8",
+		"@studio/db": "workspace:*",
+		"@studio/validation": "workspace:*",
+		"@studio/contracts": "workspace:*"
+	}
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@studio/gateway",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx --env-file=../../.env.gateway main.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "12",
+    "@nestjs/core": "12",
+    "@nestjs/platform-express": "12",
+    "reflect-metadata": "0.2",
+    "rxjs": "7",
+    "@studio/runtime": "workspace:*",
+    "@studio/contracts": "workspace:*",
+    "@studio/validation": "workspace:*",
+    "@nestjs/swagger": "latest"
+  }
+}

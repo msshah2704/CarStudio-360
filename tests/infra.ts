@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { write, list } from "../apps/api/catalogue";
 async function verify() {
+	// biome-ignore lint/suspicious/noUndeclaredEnvVars: standalone integration runner outside Turbo
 	const sql = new Client({ connectionString: process.env.API_DATABASE_URL });
 	await sql.connect();
 	try {
@@ -155,9 +156,14 @@ async function verify() {
 	} finally {
 		await sql.end();
 	}
-	const worker = spawn(process.execPath, ["apps/worker/dist/main.js"], {
-		stdio: "inherit",
-	});
+	const worker = spawn(
+		process.execPath,
+		["apps/worker/dist/apps/worker/main.js"],
+		{
+			stdio: "inherit",
+		},
+	);
+	// biome-ignore lint/suspicious/noUndeclaredEnvVars: standalone integration runner outside Turbo
 	const connection = { url: process.env.REDIS_URL };
 	const queue = new Queue("studio-health", { connection });
 	const events = new QueueEvents("studio-health", { connection });

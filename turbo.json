@@ -1,13 +1,22 @@
 {
-	"tasks": {
-		"build": { "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
-		"dev": { "cache": false, "persistent": true }
-	},
-	"globalDependencies": ["packages/**"],
-	"globalPassThroughEnv": [
-		"MFA_KEY",
-		"DATABASE_URL",
-		"API_DATABASE_URL",
-		"REDIS_URL"
-	]
+  "tasks": {
+    "build": {
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ],
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.json"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
 }

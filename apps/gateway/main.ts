@@ -1,0 +1,154 @@
+import "reflect-metadata";
+import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+
+import { All, Controller, Module, Req, Res } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import type { ServerResponse } from "node:http";
+import { principal } from "../../packages/contracts";
+import { command, type Row } from "../../packages/validation/catalogue";
+import { protect, listen, send, type Request } from "../../packages/runtime";
+import { Channel, type Reply, failure } from "./channel";
+const identity = new Channel("identity"),
+	catalogue = new Channel("catalogue"),
+	inventory = new Channel("inventory");
+const limits = new Map<string, number>();
+setInterval(() => limits.clear(), 60000).unref();
+const origin = process.env.WEB_ORIGIN;
+if (!origin) throw Error("Missing WEB_ORIGIN");
+const identityRoutes = [
+	"GET me",
+	"GET team",
+	"GET audit",
+	"GET roles",
+	"POST auth/login",
+	"POST auth/logout",
+];
+@Controller("api")
+class Gateway {
+	@All("*path")
+	async handle(@Req() req: Request, @Res() res: ServerResponse) {
+		const until = Date.now() + 5000;
+		const respond = ({ status, body, cookie }: Reply) => {
+			if (cookie) res.setHeader("Set-Cookie", cookie);
+			send(
+				res,
+				status,
+				status >= 400
+					? { ...(body as object), requestId: req.headers["x-request-id"] }
+					: body,
+			);
+		};
+		const address = req.socket.remoteAddress ?? "unknown";
+		const n = (limits.get(address) ?? 0) + 1;
+		limits.set(address, n);
+		if (n > 600)
+			return send(res, 429, { message: "Please wait before retrying" });
+		const url = new URL(req.url ?? "/", "http://localhost");
+		const legacy = !url.pathname.startsWith("/api/v1/");
+		const path = url.pathname.replace(/^\/api\/(v1\/)?/, "");
+		const post = req.method === "POST";
+		if (
+			post &&
+			(req.headers.origin !== origin || req.headers["x-studio"] !== "1")
+		)
+			return send(res, 403, { message: "Forbidden" });
+		if (identityRoutes.includes(`${req.method} ${path}`))
+			return respond(await identity.call(req, path, until));
+		if (
+			!["catalogue", "inventory"].includes(path) ||
+			!["GET", "POST"].includes(req.method ?? "")
+		)
+			return send(res, 404, { message: "Unknown route" });
+		const auth = await identity.call(req, "internal/session", until);
+		if (auth.status !== 200) return respond(auth);
+		const parsed = principal.safeParse(auth.body);
+		if (!parsed.success) return respond(failure("identity"));
+		const actor = parsed.data;
+		if (!actor.permissions.includes("catalogue.read"))
+			return send(res, 403, { message: "Forbidden" });
+		if (post) {
+			const result = command.safeParse(req.body);
+			if (!result.success)
+				return send(res, 400, { message: "Invalid command" });
+			const stock = ["open", "review"].includes(result.data.action);
+			if ((!legacy || path === "inventory") && stock !== (path === "inventory"))
+				return send(res, 400, { message: "Wrong command route" });
+			return respond(
+				await (stock ? inventory : catalogue).call(
+					req,
+					stock ? "inventory" : "catalogue",
+					until,
+					actor,
+				),
+			);
+		}
+		if (path === "inventory")
+			return respond(await inventory.call(req, path, until, actor));
+		const vehicle = url.searchParams.get("vehicle") ?? "";
+		const read = catalogue.call(
+			req,
+			`catalogue?vehicle=${encodeURIComponent(vehicle)}`,
+			until,
+			actor,
+		);
+		if (!legacy) return respond(await read);
+		const [items, counts] = await Promise.all([
+			read,
+			inventory.call(req, "inventory", until, actor),
+		]);
+		if (items.status !== 200) return respond(items);
+		if (counts.status !== 200) return respond(counts);
+		const stock = counts.body as Record<string, object>;
+		const data = items.body as { rows: Row[] };
+		data.rows = data.rows.map((r) => ({
+			...r,
+			quantity: null,
+			pending: null,
+			requested: null,
+			own: false,
+			...stock[r.id],
+		}));
+		return respond(items);
+	}
+}
+@Module({ controllers: [Gateway] })
+class App {}
+async function start() {
+	const app = await NestFactory.create(App, { logger: false });
+	protect(app, "gateway");
+	if (origin === "http://localhost:3000") {
+		const schema = SwaggerModule.createDocument(
+			app,
+			new DocumentBuilder()
+				.setTitle("CarStudio staff API")
+				.setVersion("1")
+				.addCookieAuth("studio")
+				.build(),
+		);
+		schema.paths = {};
+		for (const entry of [
+			...identityRoutes,
+			"GET catalogue",
+			"POST catalogue",
+			"GET inventory",
+			"POST inventory",
+		]) {
+			const [verb, route] = entry.split(" ");
+			const path = `/api/v1/${route}`;
+			schema.paths[path] = {
+				...schema.paths[path],
+				[verb.toLowerCase()]: {
+					summary: route,
+					security: route === "auth/login" ? [] : [{ cookie: [] }],
+					responses: {
+						[verb === "GET" ? "200" : "201"]: { description: "OK" },
+						"503": { description: "Unavailable or maintenance" },
+					},
+				},
+			};
+		}
+		SwaggerModule.setup("docs", app, schema);
+	}
+	await listen(app, "gateway");
+}
+start();

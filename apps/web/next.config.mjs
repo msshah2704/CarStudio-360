@@ -3,7 +3,7 @@ export default {
 		return [
 			{
 				source: "/api/:path*",
-				destination: "http://127.0.0.1:3100/api/:path*",
+				destination: `${process.env.GATEWAY_URL ?? "http://127.0.0.1:3100"}/api/:path*`,
 			},
 		];
 	},

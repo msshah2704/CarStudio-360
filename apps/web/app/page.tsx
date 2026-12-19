@@ -1,4 +1,5 @@
 "use client";
+import { FeatureBoundary } from "./boundary";
 import Catalogue from "./catalogue";
 import { useState, useEffect, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole, LogOut, UsersRound } from "lucide-react";
@@ -12,6 +13,7 @@ type Staff = {
 async function request(path: string, data?: object) {
 	const res = await fetch(`/api/${path}`, {
 		cache: "no-store",
+		signal: AbortSignal.timeout(6000),
 		...(data
 			? {
 					method: "POST",
@@ -32,7 +34,12 @@ export default function Page() {
 	useEffect(() => {
 		request("me")
 			.then(setUser)
-			.catch(() => {})
+			.catch((e) => {
+				if (String(e) !== "Error: 401")
+					setError(
+						"Staff access is temporarily unavailable. Try again shortly.",
+					);
+			})
 			.finally(() => setBusy(false));
 	}, []);
 	async function act(work: () => Promise<void>) {
@@ -63,11 +70,13 @@ export default function Page() {
 	}
 	if (show && user)
 		return (
-			<Catalogue
-				permissions={user.permissions}
-				showroom={user.showroom}
-				back={() => setShow(false)}
-			/>
+			<FeatureBoundary back={() => setShow(false)}>
+				<Catalogue
+					permissions={user.permissions}
+					showroom={user.showroom}
+					back={() => setShow(false)}
+				/>
+			</FeatureBoundary>
 		);
 	return (
 		<main>

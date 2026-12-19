@@ -35,34 +35,84 @@ export default function Catalogue({
 	const [error, report] = useState(""),
 		[busy, lock] = useState(false),
 		[revision, reload] = useState(0);
-	const write = permissions.includes("catalogue.write");
+	const write = Boolean(result) && permissions.includes("catalogue.write");
+	type Balances = Record<
+		string,
+		Pick<Row, "quantity" | "pending" | "own" | "requested">
+	>;
+	const [stock, display] = useState<Balances>(),
+		[stockError, warn] = useState(""),
+		[stockVersion, refresh] = useState(0),
+		[failed, fail] = useState("");
 	useEffect(() => {
-		let live = true;
-		set(undefined);
-		fetch(`/api/catalogue?vehicle=${vehicle}`, { cache: "no-store" })
-			.then((res) => {
-				if (!res.ok) throw Error();
-				return res.json();
-			})
-			.then((data) => {
-				if (live) set(data);
+		const abort = new AbortController();
+		display(undefined);
+		warn("");
+		fetch(`/api/v1/inventory?refresh=${stockVersion}-${revision}`, {
+			signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5700)]),
+			cache: "no-store",
+		})
+			.then(async (res) => {
+				const data = await res.json();
+				if (!abort.signal.aborted) {
+					if (res.ok) display(data);
+					else
+						warn(
+							data.code === "MAINTENANCE"
+								? data.message
+								: "Inventory unavailable. Stock unknown.",
+						);
+				}
 			})
 			.catch(() => {
-				if (live) report("Unable to load. Refresh and check your session.");
+				if (!abort.signal.aborted)
+					warn("Inventory unavailable. Stock unknown.");
 			});
-		return () => {
-			live = false;
-		};
+		return () => abort.abort();
+	}, [stockVersion, revision]);
+	useEffect(() => {
+		const abort = new AbortController();
+		set(undefined);
+		fail("");
+		fetch(
+			`/api/v1/catalogue?vehicle=${encodeURIComponent(vehicle)}&refresh=${revision}`,
+			{
+				signal: AbortSignal.any([abort.signal, AbortSignal.timeout(5700)]),
+				cache: "no-store",
+			},
+		)
+			.then(async (res) => {
+				const data = await res.json();
+				if (!abort.signal.aborted) {
+					if (res.ok) set(data);
+					else
+						fail(
+							data.code === "MAINTENANCE"
+								? data.message
+								: "Catalogue unavailable. Retry or return to the staff portal.",
+						);
+				}
+			})
+			.catch(() => {
+				if (!abort.signal.aborted) fail("Catalogue unavailable.");
+			});
+		return () => abort.abort();
 	}, [vehicle, revision]);
 	async function submit(body: object) {
 		report("");
 		lock(true);
 		try {
-			const res = await fetch("/api/catalogue", {
-				method: "POST",
-				headers: { "Content-Type": "application/json", "X-Studio": "1" },
-				body: JSON.stringify(body),
-			});
+			const res = await fetch(
+				"action" in body && ["open", "review"].includes(String(body.action))
+					? "/api/v1/inventory"
+					: "/api/v1/catalogue",
+				{
+					signal: AbortSignal.timeout(6000),
+					method: "POST",
+					headers: { "Content-Type": "application/json", "X-Studio": "1" },
+					body: JSON.stringify(body),
+				},
+			);
 			if (!res.ok) {
 				report((await res.json()).message || "Check your entry");
 				return;
@@ -76,7 +126,14 @@ export default function Catalogue({
 			lock(false);
 		}
 	}
-	const rows = result?.rows ?? [];
+	const rows = (result?.rows ?? []).map((r) => ({
+		...r,
+		quantity: null,
+		pending: null,
+		requested: null,
+		own: false,
+		...stock?.[r.id],
+	}));
 	const active = rows.filter((r) => !r.archived);
 	const list = rows.filter(
 		(r) =>
@@ -162,6 +219,18 @@ export default function Catalogue({
 				)}
 			</div>
 			{error && <p role="alert">{error}</p>}
+			{failed && (
+				<div role="alert">
+					{failed}{" "}
+					<Button onClick={() => reload((n) => n + 1)}>Retry catalogue</Button>
+				</div>
+			)}
+			{stockError && (
+				<div role="alert">
+					{stockError}{" "}
+					<Button onClick={() => refresh((n) => n + 1)}>Retry inventory</Button>
+				</div>
+			)}
 			{editing !== undefined && (
 				<form
 					key={editing?.id ?? "new"}
@@ -232,7 +301,13 @@ export default function Catalogue({
 					<Button onClick={() => edit(undefined)}>Cancel</Button>
 				</form>
 			)}
-			<p role="status">{result ? `${list.length} records` : "Loading…"}</p>
+			<p role="status">
+				{result
+					? `${list.length} records`
+					: failed
+						? "Unavailable"
+						: "Loading…"}
+			</p>
 			<div className="cards">
 				{list.map((r) => {
 					const f = result?.fit[r.id],
@@ -248,16 +323,20 @@ export default function Catalogue({
 							)}
 							{kind === "sku" && (
 								<p>
-									{r.quantity === null
-										? "Opening count pending"
-										: r.quantity +
-											" " +
-											d.unit +
-											(Number(r.quantity) === 0
-												? " · Out of stock"
-												: Number(r.quantity) <= Number(d.minimum)
-													? " · Low stock"
-													: "")}
+									{!stock
+										? stockError
+											? "Stock unknown"
+											: "Checking stock…"
+										: r.quantity === null
+											? "Opening count pending"
+											: r.quantity +
+												" " +
+												d.unit +
+												(Number(r.quantity) === 0
+													? " · Out of stock"
+													: Number(r.quantity) <= Number(d.minimum)
+														? " · Low stock"
+														: "")}
 								</p>
 							)}
 							<details>
@@ -330,7 +409,8 @@ export default function Catalogue({
 										))}
 								</div>
 							)}
-							{!r.pending &&
+							{stock &&
+								!r.pending &&
 								permissions.includes("stock.count") &&
 								!archived &&
 								kind === "sku" &&

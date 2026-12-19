@@ -15,5 +15,148 @@ services:
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:56379:6379"]
+  identity:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        SERVICE: identity
+        VERSION: ${VERSION:-m25}
+    image: carstudio-identity:${VERSION:-m25}
+    init: true
+    mem_limit: 768m
+    cpus: 1.0
+    stop_grace_period: 12s
+    env_file:
+      - path: .env.identity.docker
+        required: false
+    volumes: ["./.local/maintenance:/policy:ro"]
+    environment:
+      POLICY_DIR: /policy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3101/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 8s
+  gateway:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        SERVICE: gateway
+        VERSION: ${VERSION:-m25}
+    image: carstudio-gateway:${VERSION:-m25}
+    init: true
+    mem_limit: 384m
+    cpus: 1.0
+    stop_grace_period: 12s
+    env_file:
+      - path: .env.gateway.docker
+        required: false
+    volumes: ["./.local/maintenance:/policy:ro"]
+    environment:
+      POLICY_DIR: /policy
+      IDENTITY_URL: http://identity:3101
+      INVENTORY_URL: http://inventory:3103
+      CATALOGUE_URL: http://catalogue:3102
+    ports: ["127.0.0.1:3100:3100"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3100/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 8s
+  catalogue:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        SERVICE: catalogue
+        VERSION: ${VERSION:-m25}
+    image: carstudio-catalogue:${VERSION:-m25}
+    init: true
+    mem_limit: 384m
+    cpus: 1.0
+    stop_grace_period: 12s
+    env_file:
+      - path: .env.catalogue.docker
+        required: false
+    volumes: ["./.local/maintenance:/policy:ro"]
+    environment:
+      POLICY_DIR: /policy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3102/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 8s
+  inventory:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        SERVICE: inventory
+        VERSION: ${VERSION:-m25}
+    image: carstudio-inventory:${VERSION:-m25}
+    init: true
+    mem_limit: 384m
+    cpus: 1.0
+    stop_grace_period: 12s
+    env_file:
+      - path: .env.inventory.docker
+        required: false
+    volumes: ["./.local/maintenance:/policy:ro"]
+    environment:
+      POLICY_DIR: /policy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3103/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 8s
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        SERVICE: worker
+        VERSION: ${VERSION:-m25}
+    image: carstudio-worker:${VERSION:-m25}
+    init: true
+    mem_limit: 384m
+    cpus: 1.0
+    stop_grace_period: 12s
+    env_file:
+      - path: .env.worker.docker
+        required: false
+    volumes: ["./.local/maintenance:/policy:ro"]
+    environment:
+      POLICY_DIR: /policy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3104/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 8s
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile
+      args:
+        SERVICE: web
+        VERSION: ${VERSION:-m25}
+    image: carstudio-web:${VERSION:-m25}
+    init: true
+    mem_limit: 768m
+    cpus: 1.0
+    stop_grace_period: 12s
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 8s
 volumes:
   studio:
