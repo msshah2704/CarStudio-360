@@ -111,6 +111,15 @@ async function session(role) {
 	return response.headers.get("set-cookie").split(";")[0];
 }
 try {
+	// Local operators can archive sample accounts. Only restore test fixtures in the isolated copy.
+	assert.equal(
+		(await db.query("select current_database() as db")).rows[0].db,
+		name,
+	);
+	await db.query(
+		"update membership set active=true where employee_id in (select e.id from employee e join staff s on e.principal=s.id where s.email=any($1))",
+		[["sales@north.example", "manager@north.example"]],
+	);
 	await db.query("update staff set last_step=null");
 	await Promise.all(
 		["gateway", "catalogue", "identity", "inventory"].map(start),

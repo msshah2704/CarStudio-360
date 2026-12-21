@@ -24,7 +24,7 @@ export const demoExtras = [
 		"LED projector headlights",
 		"18500",
 		"led",
-		"Lighting",
+		"Headlights",
 		"Projector pair with daytime running lights.",
 	],
 	[
@@ -32,7 +32,7 @@ export const demoExtras = [
 		"Apex alloy wheel",
 		"14500",
 		"wheel",
-		"Wheels",
+		"Alloy Wheels",
 		"Graphite finish. Priced per wheel.",
 	],
 	[
@@ -56,7 +56,7 @@ export const demoExtras = [
 		"Dual dash camera",
 		"8990",
 		"camera",
-		"Electronics",
+		"Dash Cameras",
 		"Front and rear recording with a compact mount.",
 	],
 	[
@@ -64,7 +64,7 @@ export const demoExtras = [
 		"Contour floor mats",
 		"3490",
 		"mats",
-		"Interior",
+		"Floor Mats",
 		"Raised edges help contain dust and water.",
 	],
 	[
@@ -72,7 +72,7 @@ export const demoExtras = [
 		"Pulse component speakers",
 		"6790",
 		"audio",
-		"Audio",
+		"Sound System",
 		"Paired drivers and separate tweeters.",
 	],
 ].map(([id, name, price, image, category, description]) => ({
@@ -92,3 +92,12 @@ export function sampleFit(id: string, car: string) {
 			? car !== "car1"
 			: true;
 }
+
+export const sampleCategories: Record<string, string> = {
+	"Alloy Wheels": "CS-WHEELS",
+	Headlights: "CS-LIGHTING",
+	"Floor Mats": "CS-INTERIOR",
+	"Sound System": "CS-AUDIO",
+	"Dash Cameras": "CS-ELECTRONICS",
+	Protection: "CS-PROTECTION",
+};

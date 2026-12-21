@@ -10,8 +10,13 @@ import {
 	Expand,
 	X,
 } from "lucide-react";
+import { pdf } from "./document-pdf";
+import { today } from "./reports";
+import { decimalValue } from "../../../packages/validation/operations";
 import { api } from "./studio-api";
 import { demoCars, demoExtras, sampleFit } from "./demo/garage";
+import { usePhotoSpin } from "./photo-spin";
+import { Spin, films, hasSheet } from "./car-spin";
 import { Photo } from "./studio-photo";
 type Car = (typeof demoCars)[number] &
 	Partial<
@@ -50,7 +55,13 @@ export function money(n: bigint) {
 	return `₹${(n / BigInt(100)).toLocaleString("en-IN")}${n % BigInt(100) ? `.${String(n % BigInt(100)).padStart(2, "0")}` : ""}`;
 }
 const cost = (x: Extra) => paise(x.price) + paise(x.installation);
-export function Configurator({ demo = false }: { demo?: boolean }) {
+export function Configurator({
+	demo = false,
+	canOrder = false,
+}: {
+	demo?: boolean;
+	canOrder?: boolean;
+}) {
 	const [cars, set] = useState<Car[]>(demo ? demoCars : []),
 		[brand, choose] = useState(""),
 		[car, pick] = useState<Car>(),
@@ -178,90 +189,103 @@ export function Configurator({ demo = false }: { demo?: boolean }) {
 							<ArrowLeft size={16} />
 							All models
 						</button>
-						<h3>
-							<b>1</b> Select brand
-						</h3>
-						<div className="choices">
-							{brands.map((b) => (
-								<button
-									type="button"
-									key={b}
-									aria-pressed={car.make === b}
-									onClick={() => {
-										const next = cars.find((x) => x.make === b);
+						<section>
+							<h3>
+								<b>1</b> Select brand
+							</h3>
+							<div className="choices">
+								{brands.map((b) => (
+									<button
+										type="button"
+										key={b}
+										aria-pressed={car.make === b}
+										onClick={() => {
+											const next = cars.find((x) => x.make === b);
+											if (next) select(next);
+										}}
+									>
+										{b}
+									</button>
+								))}
+							</div>
+						</section>
+						<section>
+							<h3>
+								<b>2</b> Select model
+							</h3>
+							<div className="choices">
+								{models
+									.filter((c) => c.make === car.make)
+									.map((c) => (
+										<button
+											type="button"
+											key={c.id}
+											aria-pressed={car.model === c.model}
+											onClick={() => select(c)}
+										>
+											{c.model}
+										</button>
+									))}
+							</div>
+						</section>
+						<section>
+							<h3>
+								<b>3</b> Variant &amp; details
+							</h3>
+							<label>
+								Model year
+								<select
+									value={car.year}
+									onChange={(e) => {
+										const next = variants.find(
+											(v) => v.year === e.target.value,
+										);
 										if (next) select(next);
 									}}
 								>
-									{b}
-								</button>
-							))}
-						</div>
-						<h3>
-							<b>2</b> Select model
-						</h3>
-						<div className="choices">
-							{models
-								.filter((c) => c.make === car.make)
-								.map((c) => (
-									<button
-										type="button"
-										key={c.id}
-										aria-pressed={car.model === c.model}
-										onClick={() => select(c)}
-									>
-										{c.model}
-									</button>
-								))}
-						</div>
-						<h3>
-							<b>3</b> Variant &amp; details
-						</h3>
-						<label>
-							Model year
-							<select
-								value={car.year}
-								onChange={(e) => {
-									const next = variants.find((v) => v.year === e.target.value);
-									if (next) select(next);
-								}}
-							>
-								{unique(variants.map((v) => v.year)).map((v) => (
-									<option key={v}>{v}</option>
-								))}
-							</select>
-						</label>
-						<div className="choices">
-							{variants
-								.filter((v) => v.year === car.year)
-								.map((v) => (
-									<button
-										type="button"
-										key={v.id}
-										aria-pressed={car.id === v.id}
-										onClick={() => select(v)}
-									>
-										{[
-											v.variant,
-											v.colour,
-											v.generation === "Sample" ? "" : v.generation,
-											v.body,
-											v.doors && `${v.doors} doors`,
-											v.seats && `${v.seats} seats`,
-											v.engine,
-											v.fuel,
-											v.transmission,
-											v.drive,
-											v.interior,
-										]
-											.filter(Boolean)
-											.join(" · ")}
-									</button>
-								))}
-						</div>
+									{unique(variants.map((v) => v.year)).map((v) => (
+										<option key={v}>{v}</option>
+									))}
+								</select>
+							</label>
+							<div className="choices">
+								{variants
+									.filter((v) => v.year === car.year)
+									.map((v) => (
+										<button
+											type="button"
+											key={v.id}
+											aria-pressed={car.id === v.id}
+											onClick={() => select(v)}
+										>
+											{[
+												v.variant,
+												v.colour,
+												v.generation === "Sample" ? "" : v.generation,
+												v.body,
+												v.doors && `${v.doors} doors`,
+												v.seats && `${v.seats} seats`,
+												v.engine,
+												v.fuel,
+												v.transmission,
+												v.drive,
+												v.interior,
+											]
+												.filter(Boolean)
+												.join(" · ")}
+										</button>
+									))}
+							</div>
+						</section>
 						{car.notes && <p>{car.notes}</p>}
 						<p>Changing vehicles clears selected upgrades.</p>
 					</div>
-					<Build car={car} key={car.id} demo={demo} />
+					<Build
+						canOrder={canOrder && !demo}
+						car={car}
+						key={car.id}
+						demo={demo}
+					/>
 				</div>
 			)}
 			<p className="disclaimer">
@@ -272,12 +296,24 @@ export function Configurator({ demo = false }: { demo?: boolean }) {
 		</div>
 	);
 }
-function Build({ car, demo }: { car: Car; demo: boolean }) {
+function Build({
+	car,
+	demo,
+	canOrder,
+}: {
+	car: Car;
+	demo: boolean;
+	canOrder: boolean;
+}) {
+	const [receipt, confirmOrder] = useState("");
 	const [items, list] = useState<Extra[]>([]),
 		[counts, set] = useState<Record<string, number>>({}),
 		[category, filter] = useState(""),
 		[query, search] = useState(""),
 		[status, report] = useState("Loading upgrades…"),
+		[angle, rotate] = useState(43),
+		[photo, showPhoto] = useState(false),
+		[film, setFilm] = useState("Rose violet"),
 		[zoom, enlarge] = useState(false);
 	useEffect(() => {
 		if (demo) {
@@ -292,7 +328,120 @@ function Build({ car, demo }: { car: Car; demo: boolean }) {
 			})
 			.catch(() => report("Unable to load upgrades. Please retry."));
 	}, [car, demo]);
-	const selected = items.filter((x) => counts[x.id]);
+	const selected = Object.keys(counts)
+		.filter((id) => counts[id])
+		.map((id) => items.find((x) => x.id === id))
+		.filter((x): x is Extra => Boolean(x));
+	const latest = (pattern: RegExp) =>
+		[...selected]
+			.reverse()
+			.find((x) => pattern.test([x.category, x.name, x.tags].join(" ")));
+	const wheel = latest(/alloy|\brims?\b|wheels?/i),
+		lamp = latest(/head\s*lights?|headlamp|projector/i);
+	const matches = (pattern: RegExp) =>
+		selected.some((x) => pattern.test([x.category, x.name, x.tags].join(" ")));
+	const ppf = matches(/\bppf\b|paint protection film/i);
+	const layers = selected
+		.filter((x) =>
+			/alloy|rim|wheel|head\s*light|headlamp|projector|ceramic|ppf|paint protection film/i.test(
+				[x.category, x.name, x.tags].join(" "),
+			),
+		)
+		.map((x) => "item-" + encodeURIComponent(x.id));
+	if (ppf && film !== "Clear")
+		layers.unshift("film-" + film.toLowerCase().replaceAll(" ", "-"));
+	const photos = usePhotoSpin(car.id, angle, layers);
+	const preview = photo ? (
+		<Photo name={car.model} image={car.image} />
+	) : (
+		<Spin
+			images={photos}
+			wheelImage={wheel?.image}
+			lampImage={lamp?.image}
+			model={car.model}
+			body={car.body}
+			colour={car.colour}
+			angle={angle}
+			rotate={rotate}
+			film={ppf ? film : "Clear"}
+			alloy={matches(/alloy|rim|wheel/i)}
+			led={matches(/head\s*light|headlamp|projector/i)}
+			ceramic={matches(/ceramic/i)}
+		/>
+	);
+	const controls = (
+		<div className="spinTools">
+			<div className="choices">
+				<button
+					type="button"
+					aria-pressed={!photo}
+					onClick={() => {
+						showPhoto(false);
+						rotate(43);
+					}}
+				>
+					360°
+				</button>
+				{Object.entries({ Front: 0, Side: 90, Rear: 180 }).map(
+					([label, value]) => (
+						<button
+							type="button"
+							key={label}
+							onClick={() => {
+								showPhoto(false);
+								rotate(value);
+							}}
+						>
+							{label}
+						</button>
+					),
+				)}
+				<button
+					type="button"
+					aria-pressed={photo}
+					onClick={() => showPhoto(true)}
+				>
+					Photo
+				</button>
+			</div>
+			{!photo && (
+				<>
+					<input
+						type="range"
+						min="0"
+						max="360"
+						value={((angle % 360) + 360) % 360}
+						aria-label="Rotate car"
+						onChange={(e) => rotate(+e.target.value)}
+					/>
+					<p>
+						Drag to rotate ·{" "}
+						{photos
+							? "Vehicle photos"
+							: hasSheet(car.model)
+								? "AI preview · latest selected designs · approximate fit"
+								: "Illustrative exterior"}
+					</p>
+				</>
+			)}
+			{ppf && (
+				<label>
+					PPF finish · preview only
+					<select
+						value={film}
+						onChange={(e) => {
+							setFilm(e.target.value);
+							showPhoto(false);
+						}}
+					>
+						{Object.keys(films).map((f) => (
+							<option key={f}>{f}</option>
+						))}
+					</select>
+				</label>
+			)}
+		</div>
+	);
 	const total = selected.reduce(
 		(sum, x) => sum + cost(x) * BigInt(counts[x.id]),
 		BigInt(0),
@@ -306,10 +455,24 @@ function Build({ car, demo }: { car: Car; demo: boolean }) {
 				.includes(query.toLowerCase()),
 	);
 	function change(x: Extra, d: number) {
-		set((old) => ({
-			...old,
-			[x.id]: Math.min(99, Math.max(0, (old[x.id] || 0) + d)),
-		}));
+		confirmOrder("");
+		showPhoto(false);
+		if (d > 0 && !counts[x.id]) {
+			rotate(43);
+			if (/ppf|paint protection film/i.test(x.name))
+				setFilm(
+					Object.keys(films).find((k) =>
+						x.name.toLowerCase().includes(k.toLowerCase()),
+					) || "Rose violet",
+				);
+		}
+		set((old) => {
+			const next = { ...old };
+			const n = Math.min(99, Math.max(0, (old[x.id] || 0) + d));
+			if (n) next[x.id] = n;
+			else delete next[x.id];
+			return next;
+		});
 	}
 	return (
 		<>
@@ -331,7 +494,10 @@ function Build({ car, demo }: { car: Car; demo: boolean }) {
 				>
 					<Expand size={18} />
 				</button>
-				<Photo name={car.model} image={car.image} />
+				<div>
+					{preview}
+					{controls}
+				</div>
 				<div className="carMeta">
 					<span>
 						{car.make} {car.model}
@@ -341,15 +507,20 @@ function Build({ car, demo }: { car: Car; demo: boolean }) {
 					</span>
 				</div>
 				{zoom && (
-					<button
-						className="largeCar"
-						type="button"
-						aria-label="Close preview"
-						onClick={() => enlarge(false)}
-					>
-						<Photo name={car.model} image={car.image} />
-						<X />
-					</button>
+					<div className="spinOverlay">
+						<div>
+							<button
+								className="zoom"
+								type="button"
+								aria-label="Close preview"
+								onClick={() => enlarge(false)}
+							>
+								<X />
+							</button>
+							{preview}
+							{controls}
+						</div>
+					</div>
 				)}
 			</div>
 			<div className="extras panel">
@@ -450,8 +621,12 @@ function Build({ car, demo }: { car: Car; demo: boolean }) {
 								key={x.id}
 								onClick={() => set({ ...counts, [x.id]: 0 })}
 							>
-								{x.name} × {counts[x.id]} ·{" "}
-								{money(cost(x) * BigInt(counts[x.id]))} <X size={13} />
+								{x.name}
+								{ppf && /ppf|paint protection film/i.test(x.name)
+									? ` · ${film}`
+									: ""}{" "}
+								× {counts[x.id]} · {money(cost(x) * BigInt(counts[x.id]))}{" "}
+								<X size={13} />
 							</button>
 						))}
 					</div>
@@ -462,12 +637,157 @@ function Build({ car, demo }: { car: Car; demo: boolean }) {
 				<button
 					type="button"
 					disabled={!selected.length}
-					onClick={() => window.print()}
+					onClick={() =>
+						pdf(
+							{
+								kind: "configuration",
+								vehicle: [
+									car.make,
+									car.model,
+									car.variant,
+									car.year,
+									car.colour,
+								]
+									.filter(Boolean)
+									.join(" "),
+								day: today(),
+								lines: selected.map((x) => ({
+									name:
+										x.name +
+										(/ppf|paint protection film/i.test(x.name)
+											? " · " + film
+											: ""),
+									category: x.category ?? "",
+									price: decimalValue(cost(x)),
+									quantity: counts[x.id],
+									tax: "0",
+									warranty:
+										paise(x.installation) > BigInt(0)
+											? "Includes installation " +
+												money(paise(x.installation)) +
+												" per unit"
+											: "",
+								})),
+							},
+							[],
+						)
+					}
 				>
 					<Printer size={16} />
-					Print / Save PDF
+					Download configuration PDF
 				</button>
+				{receipt && !selected.length && <p role="status">{receipt}</p>}
+				{canOrder && selected.length > 0 && (
+					<PlaceOrder
+						vehicle={[car.make, car.model, car.variant, car.year, car.colour]
+							.filter(Boolean)
+							.join(" ")}
+						items={selected.map((x) => ({
+							name:
+								x.name +
+								(/ppf|paint protection film/i.test(x.name) ? " · " + film : ""),
+							quantity: counts[x.id],
+						}))}
+						clear={(message) => {
+							set({});
+							confirmOrder(message);
+						}}
+					/>
+				)}
 			</div>
 		</>
+	);
+}
+
+function PlaceOrder({
+	vehicle,
+	items,
+	clear,
+}: {
+	vehicle: string;
+	items: { name: string; quantity: number }[];
+	clear: (message: string) => void;
+}) {
+	const [customers, load] =
+			useState<{ id: string; name: string; code: string }[]>(),
+		[person, pick] = useState(""),
+		[busy, lock] = useState(false),
+		[error, report] = useState("");
+	const customer = customers?.find((c) => c.id === person);
+	async function run() {
+		if (busy) return;
+		report("");
+		lock(true);
+		try {
+			if (!customers) {
+				load(await api("staff/order-customers"));
+				return;
+			}
+			if (
+				!customer ||
+				!window.confirm(
+					"Place a work order for " +
+						customer.name +
+						" (" +
+						customer.code +
+						")?\n" +
+						vehicle +
+						"\n" +
+						items.map((i) => i.name + " × " + i.quantity).join("\n"),
+				)
+			)
+				return;
+			const order = await api("staff/orders", { person, vehicle, items });
+			clear(
+				"Work order " +
+					order.id.slice(0, 8) +
+					" placed for " +
+					customer.name +
+					". Billing is pending.",
+			);
+		} catch (e) {
+			report(
+				String(e).includes("403")
+					? "Access denied. Check your order permission."
+					: "Could not confirm the order. Check Jobs before retrying.",
+			);
+		} finally {
+			lock(false);
+		}
+	}
+	return (
+		<div className="orderForCustomer">
+			{customers && (
+				<label>
+					Customer
+					<select
+						disabled={busy}
+						value={person}
+						onChange={(e) => pick(e.target.value)}
+					>
+						<option value="">
+							{customers.length ? "Select a customer" : "No active customers"}
+						</option>
+						{customers.map((c) => (
+							<option key={c.id} value={c.id}>
+								{c.name} · {c.code}
+							</option>
+						))}
+					</select>
+				</label>
+			)}
+			<button
+				type="button"
+				disabled={busy || Boolean(customers && !customer)}
+				onClick={run}
+			>
+				{busy
+					? "Please wait…"
+					: customers
+						? "Place work order"
+						: "Order for customer"}
+			</button>
+			{error && <p role="alert">{error}</p>}
+		</div>
 	);
 }

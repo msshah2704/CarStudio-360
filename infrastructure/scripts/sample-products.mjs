@@ -1,3 +1,7 @@
+import {
+	demoExtras,
+	sampleCategories,
+} from "../../apps/web/app/demo/garage.ts";
 import pg from "pg";
 import { write } from "../../apps/catalogue/catalogue.ts";
 const connectionString = process.env.DATABASE_URL;
@@ -28,10 +32,6 @@ try {
 		if (!(await find())) await write(c, u, { action: "save", kind, data });
 		return find();
 	}
-	const parent = await add("category", {
-		code: "CS-SELECT",
-		name: "Studio selection",
-	});
 	for (const [code, name, price, image, description, unit] of [
 		[
 			"CS-RIM",
@@ -65,7 +65,12 @@ try {
 			"Paired mid-bass drivers and separate tweeters for detailed cabin sound.",
 			"pair",
 		],
-	])
+	]) {
+		const category = demoExtras.find((e) => e.id === code).category;
+		const parent = await add("category", {
+			code: sampleCategories[category],
+			name: category,
+		});
 		await add("sku", {
 			code,
 			name,
@@ -80,6 +85,7 @@ try {
 			minimum: "0",
 			installation: "0",
 		});
+	}
 	await c.query("commit");
 } finally {
 	await c.end();

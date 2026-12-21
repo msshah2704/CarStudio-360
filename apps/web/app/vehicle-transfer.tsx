@@ -1,5 +1,12 @@
+import {
+	inventoryCsv,
+	inventoryTemplate,
+	previewInventory,
+} from "./inventory-csv";
+import type { Row } from "../../../packages/validation/catalogue";
 import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
+import { studioName } from "./studio-name";
 import { api } from "./studio-api";
 import { previewCsv, vehicleCsv } from "./vehicle-csv";
 
@@ -8,21 +15,30 @@ function download(name: string, content: string) {
 	a.href = URL.createObjectURL(
 		new Blob([content], { type: "text/csv;charset=utf-8" }),
 	);
-	a.download = `${name}.csv`;
+	a.download =
+		name.replace(/^CarStudio/, () =>
+			studioName().replace(/[^\p{L}\p{N}-]+/gu, "-"),
+		) + ".csv";
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 export function VehicleTransfer({
+	inventory = false,
+	rows = [],
 	busy,
 	lock,
 	reload,
 }: {
+	inventory?: boolean;
+	rows?: Row[];
 	busy: boolean;
 	lock: (b: boolean) => void;
 	reload: () => Promise<void>;
 }) {
 	const input = useRef<HTMLInputElement>(null);
-	const [preview, set] = useState<ReturnType<typeof previewCsv>>(),
+	const [preview, set] = useState<
+			ReturnType<typeof previewCsv> | ReturnType<typeof previewInventory>
+		>(),
 		[error, report] = useState(""),
 		[notice, notify] = useState("");
 	async function run(job: () => Promise<void>) {
@@ -50,17 +66,27 @@ export function VehicleTransfer({
 		const text = new TextDecoder("utf-8", { fatal: true }).decode(
 			await file.arrayBuffer(),
 		);
-		set(previewCsv(text, (await api("catalogue")).rows));
+		const fresh = (await api("catalogue")).rows;
+		set(
+			inventory
+				? previewInventory(text, fresh, await api("inventory"))
+				: previewCsv(text, fresh),
+		);
 	}
 	async function save() {
 		if (!preview || preview.errors.length || !preview.changes.length) return;
-		const result = await api("items", { vehicles: preview.changes });
+		const result = await api(
+			"items",
+			inventory
+				? { inventory: preview.changes }
+				: { vehicles: preview.changes },
+		);
 		set(undefined);
 		notify(
 			`Saved ${result.saved} records. Download a fresh export before making more edits.`,
 		);
 		await reload().catch(() =>
-			report("Reopen Vehicles to refresh the directory."),
+			report("Reopen this page to refresh the directory."),
 		);
 	}
 	const added = preview?.changes.filter((r) => !r.id).length || 0;
@@ -80,7 +106,7 @@ export function VehicleTransfer({
 					ref={input}
 					type="file"
 					accept=".csv,text/csv"
-					aria-label="Vehicle CSV file"
+					aria-label={inventory ? "Inventory CSV file" : "Vehicle CSV file"}
 					onChange={(e) => {
 						const file = e.target.files?.[0];
 						e.target.value = "";
@@ -93,8 +119,13 @@ export function VehicleTransfer({
 					onClick={() =>
 						run(async () =>
 							download(
-								`CarStudio-vehicles-${new Date().toISOString().slice(0, 10)}`,
-								vehicleCsv((await api("catalogue")).rows),
+								`CarStudio-${inventory ? "inventory" : "vehicles"}-${new Date().toISOString().slice(0, 10)}`,
+								inventory
+									? inventoryCsv(
+											(await api("catalogue")).rows,
+											await api("inventory"),
+										)
+									: vehicleCsv((await api("catalogue")).rows),
 							),
 						)
 					}
@@ -104,26 +135,57 @@ export function VehicleTransfer({
 				</button>
 				<button
 					type="button"
-					onClick={() => download("CarStudio-template", vehicleCsv([]))}
+					onClick={() =>
+						inventory
+							? download(
+									"CarStudio-inventory-template",
+									inventoryTemplate(rows),
+								)
+							: download("CarStudio-template", vehicleCsv([]))
+					}
 				>
 					Download template
 				</button>
 			</div>
 			<details>
 				<summary>How to fill in the CSV</summary>
-				<p>
-					Use one row per company, model or variant. For a company, fill only
-					company. For a model, fill company and model. For a variant, also
-					enter generation, year, variant and colour. A variant automatically
-					appears under its company and model.
-				</p>
-				<p>
-					Leave code and version blank for new entries. Keep both for edits.
-					Blank optional cells clear those details. Image cells hold references,
-					not photos. Export includes the entire active directory regardless of
-					filters. Removing rows does not delete records.
-				</p>
-				<p>Save as UTF-8 CSV. Import up to 200 changes per batch.</p>
+				{inventory ? (
+					<>
+						<p>
+							Replace the sample row. Use an existing category and type product
+							or service. Leave code, version and previous stock blank for new
+							entries. Keep all three unchanged for edits. Export includes every
+							active product and service.
+						</p>
+						<p>
+							Enter a price in rupees. Stock is the new total. Blank keeps the
+							current quantity. Leave stock, unit and brand empty for services.
+						</p>
+						<p>
+							Separate exact vehicle entries or codes from Vehicles with |.
+							Example: CS-CAR-0-0 | CS-CAR-0-1. A blank compatibility cell
+							clears selected tags. Advanced catalogue rules are separate. Save
+							as UTF-8 CSV with up to 100 changes.
+						</p>
+					</>
+				) : (
+					<>
+						<p>
+							Use one row per company, model or variant. For a company, fill
+							only company. For a model, fill company and model. For a variant,
+							also enter generation, year, variant and colour. A variant
+							automatically appears under its company and model.
+						</p>
+						<p>
+							Leave code and version blank for new entries. Keep both for edits.
+							Blank optional cells clear those details. Image cells hold
+							references, not photos. Export includes the entire active
+							directory regardless of filters. Removing rows does not delete
+							records.
+						</p>
+						<p>Save as UTF-8 CSV. Import up to 200 changes per batch.</p>
+					</>
+				)}
 			</details>
 			{error && <p role="alert">{error}</p>}
 			{notice && <p role="status">{notice}</p>}
@@ -148,6 +210,18 @@ export function VehicleTransfer({
 								{r.kind === "vehicle" ? "variant" : r.kind} ·{" "}
 								{r.kind === "model" ? `${r.data.make} ` : ""}
 								{r.data.name}
+								{inventory && (
+									<>
+										{" "}
+										· ₹{r.data.price}{" "}
+										{"stock" in r && r.stock
+											? ` · Stock → ${r.stock.quantity}`
+											: ""}
+										{"compatible" in r && r.compatible
+											? ` · ${r.compatible.length} vehicle tags`
+											: ""}
+									</>
+								)}
 							</div>
 						))}
 					</div>

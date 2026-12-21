@@ -151,3 +151,58 @@ it("previews mixed new rows, rejects malformed records and detects duplicates", 
 	expect(previewCsv(csv.replace("2026", "oops"), []).errors).toHaveLength(1);
 	expect(() => previewCsv('company\n"missing', [])).toThrow();
 });
+
+import {
+	inventoryCsv,
+	inventoryTemplate,
+	previewInventory,
+} from "../apps/web/app/inventory-csv";
+it("round trips services and product tags and guards CSV stock changes", () => {
+	const category = row("category", { name: "Protection", code: "PRO" });
+	category.id = crypto.randomUUID();
+	const car = {
+		...vehicle,
+		data: { ...vehicle.data, colour: "Black", code: "CAR1" },
+	};
+	const service = row("service", {
+		code: "PPF",
+		name: "Paint protection",
+		parent: category.id,
+		price: "24000",
+		scope: 'Film, "clear"',
+	});
+	const tag = row("fit", {
+		parent: service.id,
+		vehicle: car.id,
+		evidence: "Studio selection",
+		decision: "Allow",
+	});
+	const rows = [category, car, service, tag];
+	const csv = inventoryCsv(rows, {});
+	expect(previewInventory(csv, rows, {})).toEqual({
+		skipped: 1,
+		changes: [],
+		errors: [],
+	});
+	const template = inventoryTemplate(rows);
+	const result = previewInventory(template, rows, {});
+	expect(result.changes[0]).toMatchObject({
+		compatible: [car.id],
+		stock: { previous: null, quantity: "5" },
+	});
+	expect(
+		previewInventory(template.replace("CAR1", "missing"), rows, {}).errors,
+	).toHaveLength(1);
+	const product = { ...sku, data: result.changes[0].data };
+	const stock = { sku: { quantity: "5.000", pending: null } };
+	const items = [...rows, product];
+	const changed = inventoryCsv(items, stock).replace('"5.000"', '"8"');
+	expect(previewInventory(changed, items, stock).changes[0].stock).toEqual({
+		previous: "5.000",
+		quantity: "8",
+	});
+	expect(
+		previewInventory(changed, items, { sku: { quantity: "2", pending: null } })
+			.errors,
+	).toHaveLength(1);
+});

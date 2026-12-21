@@ -11,7 +11,9 @@ import { decimal, whole } from "../../packages/validation/catalogue";
 import { list, write } from "./catalogue";
 
 const item = z.strictObject({
-	kind: z.enum(["vehicle", "sku", "company", "model"]).default("sku"),
+	kind: z
+		.enum(["vehicle", "sku", "service", "company", "model"])
+		.default("sku"),
 	id: z.uuid().optional(),
 	version: z.int().positive().optional(),
 	data: z.record(z.string(), z.string().max(250)),
@@ -28,6 +30,21 @@ const item = z.strictObject({
 		.optional(),
 	compatible: z.array(z.uuid()).max(100).optional(),
 });
+const inventoryBatch = z.strictObject({
+	inventory: z
+		.array(
+			item.omit({ jpeg: true }).extend({ kind: z.enum(["sku", "service"]) }),
+		)
+		.min(1)
+		.max(100),
+});
+const productMove = z.strictObject({
+	destination: z.uuid(),
+	products: z
+		.array(z.strictObject({ id: z.uuid(), version: z.int().positive() }))
+		.min(1)
+		.max(100),
+});
 const vehicleBatch = z.strictObject({
 	vehicles: z
 		.array(
@@ -38,12 +55,59 @@ const vehicleBatch = z.strictObject({
 		.min(1)
 		.max(200),
 });
-export async function saveItem(c: PoolClient, u: Principal, body: unknown) {
+export async function saveItem(
+	c: PoolClient,
+	u: Principal,
+	body: unknown,
+): Promise<{ id: string } | { saved: number } | { moved: number }> {
 	if (
 		!u.permissions.includes("price.edit") ||
 		!u.permissions.includes("catalogue.write")
 	)
 		throw new ForbiddenException();
+	if (body && typeof body === "object" && "inventory" in body) {
+		const batch = inventoryBatch.safeParse(body);
+		if (!batch.success) throw new BadRequestException();
+		const entries = batch.data.inventory;
+		if (
+			new Set(entries.map((r) => r.data.code?.toLowerCase())).size !==
+			entries.length
+		)
+			throw new BadRequestException();
+		for (const entry of entries) await saveItem(c, u, entry);
+		return { saved: entries.length };
+	}
+	if (body && typeof body === "object" && "products" in body) {
+		const parsed = productMove.safeParse(body);
+		if (!parsed.success) throw new BadRequestException();
+		const { destination, products } = parsed.data;
+		const unique = new Set(products.map((p) => p.id));
+		if (unique.size !== products.length) throw new BadRequestException();
+		const { rows } = await list(c, u);
+		const active = new Map(
+			rows.filter((r) => !r.archived).map((r) => [r.id, r]),
+		);
+		if (active.get(destination)?.kind !== "category")
+			throw new BadRequestException();
+		// Reuse the audited write path and version checks inside one scoped transaction.
+		for (const { id, version } of products) {
+			const row = active.get(id);
+			if (
+				!row ||
+				!["sku", "service"].includes(row.kind) ||
+				row.data.parent === destination
+			)
+				throw new BadRequestException();
+			await write(c, u, {
+				action: "save",
+				kind: row.kind,
+				id,
+				version,
+				data: { ...row.data, parent: destination },
+			});
+		}
+		return { moved: products.length };
+	}
 	if (body && typeof body === "object" && "vehicles" in body) {
 		const batch = vehicleBatch.safeParse(body);
 		if (!batch.success) throw new BadRequestException();
@@ -59,8 +123,9 @@ export async function saveItem(c: PoolClient, u: Principal, body: unknown) {
 	if (!parsed.success) throw new BadRequestException();
 	const { kind, id, version, data, jpeg, stock, compatible } = parsed.data;
 	if (
-		(kind !== "sku" && (stock || compatible)) ||
-		(jpeg && !["sku", "vehicle"].includes(kind)) ||
+		(kind !== "sku" && stock) ||
+		(compatible && !["sku", "service"].includes(kind)) ||
+		(jpeg && !["sku", "service", "vehicle"].includes(kind)) ||
 		Boolean(id) !== Boolean(version) ||
 		(stock && !whole(data.unit, stock.quantity))
 	)

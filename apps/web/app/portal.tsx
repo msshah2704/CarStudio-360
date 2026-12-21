@@ -1,15 +1,12 @@
 "use client";
+import { StaffCustomers } from "./staff-customers";
+import { Wordmark, Branding } from "./branding";
+import { studioName, useBrand, refreshBrand } from "./studio-name";
 import Link from "next/link";
 import { useEffectEvent, useEffect, useState, type FormEvent } from "react";
-import {
-	ArrowUpRight,
-	ArrowRight,
-	LogOut,
-	Search,
-	KeyRound,
-} from "lucide-react";
+import { ArrowRight, LogOut, Search, LayoutDashboard } from "lucide-react";
 
-import { StudioInfo } from "./studio-info";
+import { SiteEditor, ContactLinks, type Live, StudioInfo } from "./studio-info";
 import Catalogue from "./catalogue";
 import { api } from "./studio-api";
 import { Configurator } from "./configurator";
@@ -19,6 +16,10 @@ import { Inventory } from "./inventory-panel";
 import { FeatureBoundary } from "./boundary";
 import "./portals.css";
 import "./garage.css";
+import "./operations.css";
+import "./responsive.css";
+import { CustomerInvoices } from "./customer-invoices";
+import { Operations } from "./operations";
 
 const titles = {
 	admin: "Admin",
@@ -32,8 +33,9 @@ const titles = {
 type Kind = keyof typeof titles;
 const publicMenu: Kind[] = ["showroom", "about", "contact", "gallery"];
 const adminMenu: Kind[] = ["showroom", "customer", "staff", "admin"];
-const staffMenu: Kind[] = ["customer", "showroom"];
+const staffMenu: Kind[] = ["staff", "showroom"];
 type User = {
+	canOrder?: boolean;
 	email: string;
 	role: string;
 	permissions: string[];
@@ -41,6 +43,8 @@ type User = {
 	name: string;
 };
 type Account = {
+	self: boolean;
+	enrolled: boolean;
 	id: string;
 	kind: string;
 	role: string;
@@ -63,17 +67,39 @@ export default function Portal({ kind }: { kind: Kind }) {
 		[error, report] = useState(""),
 		[message, notify] = useState("");
 	const [revision, bump] = useState(0),
+		[editing, editAccount] = useState(""),
+		[otpOpen, showOtp] = useState(false),
 		[accounts, directory] = useState<Account[]>([]),
 		[query, search] = useState(""),
 		[ticket, show] = useState<{ kind: string; email: string; code: string }>(),
-		[view, go] = useState("products");
+		[view, setView] = useState("products");
+	const brand = useBrand();
+	const [live, site] = useState<Live>([]);
+	useEffect(() => {
+		let ignore = false;
+		function sync() {
+			api("cms/public")
+				.then((data) => {
+					if (!ignore && Array.isArray(data)) site(data);
+				})
+				.catch(() => {});
+		}
+		sync();
+		window.addEventListener("site-updated", sync);
+		return () => {
+			ignore = true;
+			window.removeEventListener("site-updated", sync);
+		};
+	}, []);
+	const contact = live.find((r) => r.id === "contact")?.data;
 	const isAdmin = user?.permissions.includes("accounts.manage");
-	const admin = isAdmin && kind === "admin";
 	const publicPage = publicMenu.includes(kind);
+	const admin = isAdmin && !publicPage;
 	const [ready, loaded] = useState(false);
 	const customer = user?.role === "Customer";
 	const menu = isAdmin ? adminMenu : !user || customer ? publicMenu : staffMenu;
 	const home = isAdmin ? "admin" : customer ? "customer" : "staff";
+	const activeKind = kind;
 	const allowed = user?.permissions.includes("customers.invite");
 	async function run(fn: () => Promise<void>) {
 		lock(true);
@@ -97,7 +123,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 						409:
 							create || view === "password"
 								? "This email is already in use. Choose a different address."
-								: "This account already exists or the product changed. Sign in or refresh.",
+								: view === "access"
+									? "Check for a duplicate email or changed account. Keep at least one active Owner."
+									: "This account already exists or the product changed. Sign in or refresh.",
 						429: "Too many attempts. Try again in a minute.",
 					} as Record<string, string>
 				)[status] ?? "Service unavailable. Please retry.",
@@ -121,7 +149,39 @@ export default function Portal({ kind }: { kind: Kind }) {
 			return false;
 		}
 		setUser(u);
-		go(manager && kind === "admin" ? "products" : "configure");
+		refreshBrand().catch(() => {});
+		const section = new URLSearchParams(location.search).get("section");
+		const initial =
+			kind === "staff"
+				? "employees"
+				: kind === "customer"
+					? "customers"
+					: "overview";
+		const valid = [
+			"overview",
+			"products",
+			"vehicles",
+			"employees",
+			"customers",
+			"billing",
+			"jobs",
+			"website",
+			"branding",
+			"configure",
+			"staff",
+			"password",
+			"access",
+		];
+		const next =
+			manager && !publicPage
+				? section && valid.includes(section)
+					? section
+					: initial
+				: kind === "staff" && section === "myCustomers"
+					? "myCustomers"
+					: "configure";
+		setView(next);
+		if (next === "access") directory(await api("accounts"));
 		return true;
 	}
 	const initialize = useEffectEvent(() => {
@@ -184,9 +244,54 @@ export default function Portal({ kind }: { kind: Kind }) {
 			await api(kind === "customer" ? "auth/customer" : "auth/login", {
 				email: data.email,
 				password: data.password,
+				otp: data.otp || undefined,
 			});
 			await load();
 		});
+	}
+	function go(key: string) {
+		setView(key);
+		if (!admin && kind === "staff")
+			window.history.replaceState(
+				null,
+				"",
+				key === "myCustomers" ? "/staff?section=myCustomers" : "/staff",
+			);
+		if (admin && key !== "manage")
+			window.history.replaceState(null, "", `/${kind}?section=${key}`);
+	}
+	const readable = user?.permissions.includes("catalogue.read");
+	const actions = [
+		...(admin ? [["overview", "Overview"]] : []),
+		["configure", "Customize"],
+		...(!admin && kind === "staff" ? [["myCustomers", "Customers"]] : []),
+		...(readable ? [["products", "Inventory"]] : []),
+		...(admin
+			? [
+					["vehicles", "Vehicles"],
+					["website", "Website content"],
+					["branding", "Branding"],
+					["employees", "Staff directory"],
+					["customers", "Customers"],
+					["billing", "Billing"],
+					["jobs", "Jobs"],
+					["staff", "Create staff account"],
+				]
+			: []),
+		...(allowed ? [["access", admin ? "Accounts" : "Invite customer"]] : []),
+		...(readable
+			? [
+					["password", admin ? "Email and password" : "Change password"],
+					["manage", admin ? "Manage catalogue" : "Catalogue"],
+				]
+			: []),
+	];
+	function navigate(key: string) {
+		if (key === "access") return access();
+		go(key);
+		if (key === "products") refresh();
+		report("");
+		notify("");
 	}
 	function access() {
 		go("access");
@@ -210,7 +315,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 									(p) => p !== "catalogue.write" && p !== "price.edit",
 								)
 					}
-					showroom={user.showroom}
+					showroom={studioName(user.showroom)}
 					back={back}
 				/>
 			</FeatureBoundary>
@@ -220,19 +325,35 @@ export default function Portal({ kind }: { kind: Kind }) {
 		<div className={user || publicPage ? "studio garage" : "studio"}>
 			<header>
 				<Link href="/showroom">
-					<strong>
-						<i />
-						CarStudio <em>360</em>
-					</strong>
+					<Wordmark />
 				</Link>
 				<nav aria-label="Main menu">
 					{ready &&
 						menu.map((k) => (
 							<Link
 								key={k}
-								className={kind === k ? "current" : ""}
-								aria-current={kind === k ? "page" : undefined}
-								href={`/${k}`}
+								className={activeKind === k ? "current" : ""}
+								aria-current={activeKind === k ? "page" : undefined}
+								href={
+									user && !isAdmin && !customer && k === "customer"
+										? "/staff?section=myCustomers"
+										: `/${k}`
+								}
+								onClick={(event) => {
+									if (user && !admin && kind === "staff" && k === "customer") {
+										event.preventDefault();
+										navigate("myCustomers");
+										return;
+									}
+									if (admin && kind === k)
+										navigate(
+											k === "staff"
+												? "employees"
+												: k === "customer"
+													? "customers"
+													: "overview",
+										);
+								}}
 							>
 								{titles[k]}
 							</Link>
@@ -241,8 +362,18 @@ export default function Portal({ kind }: { kind: Kind }) {
 				<div className="row sessionActions">
 					{user ? (
 						<>
-							<Link href={`/${home}`} title="Return to dashboard">
-								{user.name} · {isAdmin ? "Admin" : user.role}
+							<Link
+								href={`/${home}`}
+								title="Return to dashboard"
+								aria-label={`Return to dashboard for ${user.name}`}
+								onClick={() => {
+									if (home === kind && admin) navigate("overview");
+								}}
+							>
+								<LayoutDashboard size={18} />
+								<span>
+									{user.name} · {isAdmin ? "Admin" : user.role}
+								</span>
 							</Link>
 							<button
 								type="button"
@@ -268,19 +399,25 @@ export default function Portal({ kind }: { kind: Kind }) {
 						)
 					)}
 				</div>
+				{publicPage && contact && <ContactLinks contact={contact} />}
 			</header>
 			{!ready ? (
 				<p role="status">Loading…</p>
 			) : kind === "showroom" ? (
-				<Configurator demo={!user} />
+				<Configurator demo={!user} canOrder={user?.canOrder} />
 			) : kind === "about" || kind === "gallery" || kind === "contact" ? (
-				<StudioInfo page={kind} showroom={user?.showroom} />
-			) : user && kind === "customer" ? (
-				<Configurator />
+				<StudioInfo page={kind} live={live} />
+			) : user && !admin && kind === "customer" ? (
+				<>
+					{customer && <CustomerInvoices />}
+					<Configurator canOrder={user.canOrder} />
+				</>
 			) : !user ? (
 				<div className="entry">
 					<div className="scene">
-						<small>CARSTUDIO 360　 /　 {kind.toUpperCase()}</small>
+						<small>
+							{brand.name}　 /　 {kind.toUpperCase()}
+						</small>
 						<h2>
 							{kind === "customer" ? "Your collection." : "Your workspace."}
 						</h2>
@@ -351,6 +488,27 @@ export default function Portal({ kind }: { kind: Kind }) {
 								autoComplete={create ? "new-password" : "current-password"}
 							/>
 						</label>
+						{!create &&
+							kind !== "customer" &&
+							(otpOpen ? (
+								<label>
+									Authenticator code
+									<input
+										name="otp"
+										inputMode="numeric"
+										pattern="[0-9]{6}"
+										autoComplete="one-time-code"
+									/>
+								</label>
+							) : (
+								<button
+									className="switch"
+									type="button"
+									onClick={() => showOtp(true)}
+								>
+									Use authenticator code
+								</button>
+							))}
 						{message && <p role="status">{message}</p>}
 						{error && <p role="alert">{error}</p>}
 						<button type="submit" disabled={busy}>
@@ -382,67 +540,69 @@ export default function Portal({ kind }: { kind: Kind }) {
 						{view !== "configure" && (
 							<div>
 								<small>
-									{user.showroom.toUpperCase()} /{" "}
+									{studioName(user.showroom)} /{" "}
 									{customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF"}
 								</small>
 								<h1>
-									{view === "vehicles"
-										? "Vehicle directory"
-										: view === "staff"
-											? "Create staff account"
-											: view === "password"
-												? admin
-													? "Email and password"
-													: "Change password"
-												: view === "access"
-													? "Account access"
-													: customer
-														? "Your collection"
-														: "Product inventory"}
+									{view === "overview"
+										? "Dashboard"
+										: view === "employees"
+											? "Staff"
+											: view === "customers" || view === "myCustomers"
+												? "Customers"
+												: view === "branding"
+													? "Branding"
+													: view === "website"
+														? "Website content"
+														: view === "billing"
+															? "Billing"
+															: view === "jobs"
+																? "Work orders"
+																: view === "vehicles"
+																	? "Vehicle directory"
+																	: view === "staff"
+																		? "Create staff account"
+																		: view === "password"
+																			? admin
+																				? "Email and password"
+																				: "Change password"
+																			: view === "access"
+																				? "Account access"
+																				: customer
+																					? "Your collection"
+																					: "Product inventory"}
 								</h1>
 							</div>
 						)}
-						<nav>
-							{!customer && (
-								<button
-									type="button"
-									className="quiet"
-									onClick={() => {
-										go("configure");
-										report("");
-										notify("");
-									}}
-								>
-									Customize
-								</button>
-							)}
-							{!customer && user.permissions.includes("catalogue.read") && (
-								<button
-									type="button"
-									className="quiet"
-									onClick={() => {
-										go("products");
-										refresh();
-										report("");
-										notify("");
-									}}
-								>
-									Inventory
-								</button>
-							)}
+						<nav
+							aria-label="Dashboard actions"
+							className={admin ? "adminSections" : "staffSections"}
+						>
+							{!customer &&
+								actions.map(([key, title]) => (
+									<button
+										key={key}
+										type="button"
+										className="quiet"
+										aria-pressed={key === view}
+										onClick={() => navigate(key)}
+									>
+										{title}
+									</button>
+								))}
 							{admin && (
-								<button
-									type="button"
-									className="quiet"
-									onClick={() => {
-										go("vehicles");
-										report("");
-										notify("");
-									}}
+								<select
+									aria-label="Dashboard section"
+									value={view}
+									onChange={(e) => navigate(e.target.value)}
 								>
-									Vehicles
-								</button>
-							)}{" "}
+									{actions.map(([key, title]) => (
+										<option key={key} value={key}>
+											{title}
+										</option>
+									))}
+								</select>
+							)}
 							{admin && ownerOpen && (
 								<Link
 									href="/admin?create=1"
@@ -456,45 +616,6 @@ export default function Portal({ kind }: { kind: Kind }) {
 									Create account
 								</Link>
 							)}
-							{admin && (
-								<button
-									type="button"
-									onClick={() => {
-										go("staff");
-										report("");
-										notify("");
-									}}
-								>
-									Create staff account
-								</button>
-							)}
-							{!customer &&
-								(!isAdmin || admin) &&
-								user.permissions.includes("catalogue.read") && (
-									<button
-										className="quiet"
-										type="button"
-										onClick={() => {
-											go("password");
-											report("");
-											notify("");
-										}}
-									>
-										{admin ? "Email and password" : "Change password"}
-									</button>
-								)}
-							{allowed && (
-								<button type="button" className="quiet" onClick={access}>
-									<KeyRound size={16} />
-									{admin ? "Accounts" : "Invite customer"}
-								</button>
-							)}
-							{!customer && user.permissions.includes("catalogue.read") && (
-								<button type="button" onClick={() => go("manage")}>
-									{admin ? "Manage catalogue" : "Catalogue"}{" "}
-									<ArrowUpRight size={16} />
-								</button>
-							)}
 						</nav>
 					</div>
 					{error && (
@@ -503,10 +624,29 @@ export default function Portal({ kind }: { kind: Kind }) {
 						</p>
 					)}
 					{message && <p role="status">{message}</p>}
-					{view === "vehicles" && admin ? (
+					{view === "myCustomers" && kind === "staff" && !admin && !customer ? (
+						<StaffCustomers />
+					) : admin && view === "branding" ? (
+						<Branding />
+					) : admin && view === "website" ? (
+						<SiteEditor />
+					) : admin &&
+						["overview", "employees", "customers", "billing", "jobs"].includes(
+							view,
+						) ? (
+						<Operations
+							key={view}
+							mode={view}
+							create={() => go("staff")}
+							invite={access}
+						/>
+					) : view === "vehicles" && admin ? (
 						<Vehicles />
 					) : view === "configure" ? (
-						<Configurator />
+						<>
+							{customer && <CustomerInvoices />}
+							<Configurator canOrder={user.canOrder} />
+						</>
 					) : view === "staff" && admin ? (
 						<form
 							className="accountForm"
@@ -592,8 +732,8 @@ export default function Portal({ kind }: { kind: Kind }) {
 								<>
 									<p>
 										Use your business email or Gmail address. Choose a separate
-										CarStudio password. Leave the new password fields blank to
-										keep your current password.
+										{brand.name} password. Leave the new password fields blank
+										to keep your current password.
 									</p>
 									<label>
 										Login email
@@ -723,26 +863,133 @@ export default function Portal({ kind }: { kind: Kind }) {
 												<div>
 													<h3>
 														{a.name} · {a.role}
+														{a.self ? " (you)" : ""}
+														{!a.active ? " · Archived" : ""}
 													</h3>
 													{a.email}
 												</div>
-												<button
-													type="button"
-													className="quiet"
-													disabled={busy}
-													onClick={() =>
-														run(async () => {
-															await api("accounts/toggle", {
-																id: a.id,
-																kind: a.kind,
-																active: !a.active,
+												<div className="choices">
+													<button
+														type="button"
+														className="quiet"
+														disabled={busy}
+														onClick={() =>
+															editAccount(editing === a.id ? "" : a.id)
+														}
+													>
+														{editing === a.id ? "Cancel" : "Edit account"}
+													</button>
+													{!a.self && a.role !== "Studio Admin" && (
+														<button
+															type="button"
+															className="quiet"
+															disabled={busy}
+															onClick={() => {
+																if (
+																	a.active &&
+																	!confirm(
+																		`Remove ${a.name}'s access and sign them out? Their history will be preserved.`,
+																	)
+																)
+																	return;
+																run(async () => {
+																	await api("accounts/toggle", {
+																		id: a.id,
+																		kind: a.kind,
+																		active: !a.active,
+																	});
+																	editAccount("");
+																	directory(await api("accounts"));
+																	notify(
+																		a.active
+																			? "Account archived. Access revoked."
+																			: "Account restored.",
+																	);
+																});
+															}}
+														>
+															{a.active ? "Delete access" : "Restore access"}
+														</button>
+													)}
+												</div>
+												{editing === a.id && (
+													<form
+														style={{ width: "100%" }}
+														onSubmit={(e) => {
+															const data = values(e);
+															if (
+																data.role &&
+																data.role !== a.role &&
+																!confirm(
+																	`Change ${a.name} from ${a.role} to ${data.role} and sign them out?`,
+																)
+															)
+																return;
+															run(async () => {
+																await api("accounts/toggle", {
+																	id: a.id,
+																	kind: a.kind,
+																	previousRole: a.role,
+																	role: a.role,
+																	...data,
+																});
+																editAccount("");
+																directory(await api("accounts"));
+																notify("Account updated.");
+																if (a.self) location.reload();
 															});
-															directory(await api("accounts"));
-														})
-													}
-												>
-													{a.active ? "Disable" : "Reactivate"}
-												</button>
+														}}
+													>
+														<div className="fields">
+															<label>
+																Full name
+																<input
+																	name="name"
+																	required
+																	maxLength={80}
+																	defaultValue={a.name}
+																/>
+															</label>
+															<label>
+																Login email
+																<input
+																	name="email"
+																	type="email"
+																	required
+																	readOnly={a.self}
+																	defaultValue={a.email}
+																/>
+															</label>
+															{a.enrolled &&
+																!a.self &&
+																a.role !== "Studio Admin" && (
+																	<label>
+																		Role
+																		<select name="role" defaultValue={a.role}>
+																			{Array.from(
+																				new Set([
+																					a.role,
+																					"Owner",
+																					"Administrator",
+																				]),
+																			).map((r) => (
+																				<option key={r}>{r}</option>
+																			))}
+																		</select>
+																	</label>
+																)}
+														</div>
+														{a.self && (
+															<p>
+																Change your login email under Email and
+																password.
+															</p>
+														)}
+														<button type="submit" disabled={busy}>
+															Save account
+														</button>
+													</form>
+												)}
 											</div>
 										))}
 								</>
@@ -752,6 +999,13 @@ export default function Portal({ kind }: { kind: Kind }) {
 						<Inventory key={revision} admin={Boolean(admin)} />
 					)}
 				</>
+			)}
+			{contact && publicPage && (
+				<footer className="siteFoot">
+					<b>{contact.address}</b>
+					<p>{contact.hours}</p>
+					<ContactLinks contact={contact} />
+				</footer>
 			)}
 		</div>
 	);

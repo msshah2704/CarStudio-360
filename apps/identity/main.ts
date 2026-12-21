@@ -179,8 +179,109 @@ and m.active and s.active and s.factor is null and not r.privileged${lock ? " fo
 	const u = result.rows[0];
 	if (u && digest(u.password) === u.initial_digest) return u;
 }
+import {
+	content,
+	publicSite,
+	branding,
+	saveBrand,
+	staffCustomers,
+	orderCustomers,
+	orderAccess,
+	placeOrder,
+	documentData,
+	updateSite,
+	lookup,
+	workspace,
+	record,
+} from "./operations";
 @Controller("api")
 class Api {
+	@Get("branding") async brand(@Req() req: Submission) {
+		if (token(req)) {
+			try {
+				return await authorized(req, "workspace.read", async (c, u) => {
+					await scope(c, u);
+					return branding(c);
+				});
+			} catch (e) {
+				if (!(e instanceof UnauthorizedException)) throw e;
+			}
+		}
+		return transaction((c) => branding(c, true));
+	}
+	@Post("branding") publishBrand(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", (c, u) =>
+			saveBrand(c, u, req.body),
+		);
+	}
+	@Get("cms/public") publicSite() {
+		return transaction(publicSite);
+	}
+	@Get("cms") cms(@Req() req: Submission) {
+		return authorized(req, "accounts.manage", content);
+	}
+	@Post("cms") publish(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", (c, u) =>
+			updateSite(c, u, req.body),
+		);
+	}
+	@Post("operations/document") document(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", (c, u) =>
+			documentData(c, u, req.body),
+		);
+	}
+	@Post("operations/directory") lookup(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", (c, u) => lookup(c, u, req.body));
+	}
+	@Get("staff/order-customers") orderCustomers(@Req() req: Submission) {
+		return authorized(req, "workspace.read", orderCustomers);
+	}
+	@Post("staff/orders") placeOrder(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "workspace.read", (c, u) =>
+			placeOrder(c, u, req.body),
+		);
+	}
+	@Get("customer/invoices") invoices(@Req() req: Submission) {
+		return authorized(req, "workspace.read", async (c, u) => {
+			if (u.role !== "Customer") throw new ForbiddenException();
+			await scope(c, u);
+			const result = await c.query(
+				`select i.id, i.data - 'notes' as document,
+ coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'kind','payment','reference',i.id,'amount',p.data->>'amount','day',p.day,'method',p.data->>'method') order by p.day,p.created)
+ from identity_service.record p where p.org=i.org and p.branch=i.branch and p.kind='payment' and p.reference=i.id and p.person=i.person),'[]'::jsonb) as payments
+ from identity_service.record i where i.org=$1 and i.branch=$2 and i.person=$3 and i.kind='invoice' order by i.day desc,i.created desc`,
+				[u.org, u.branch, u.id],
+			);
+			console.info(
+				JSON.stringify({
+					event: "customer.invoices.read",
+					account: u.id,
+					branch: u.branch,
+					count: result.rowCount,
+				}),
+			);
+			return result.rows;
+		});
+	}
+	@Get("staff/customers") myCustomers(@Req() req: Submission) {
+		return authorized(req, "workspace.read", (c, u) => {
+			if (u.role === "Customer") throw new ForbiddenException();
+			return staffCustomers(c, u);
+		});
+	}
+	@Get("operations") operations(@Req() req: Submission) {
+		return authorized(req, "accounts.manage", workspace);
+	}
+	@Post("operations") record(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", (c, u) => record(c, u, req.body));
+	}
+
 	@Get("auth/owner")
 	available() {
 		return transaction(async (c) => ({
@@ -413,17 +514,14 @@ class Api {
 	}
 	@Get("me")
 	me(@Req() req: IncomingMessage) {
-		return authorized(
-			req,
-			"workspace.read",
-			async (_, { name, role, showroom, permissions, email }) => ({
-				email,
-				name,
-				role,
-				showroom,
-				permissions,
-			}),
-		);
+		return authorized(req, "workspace.read", async (c, u) => ({
+			email: u.email,
+			name: u.name,
+			role: u.role,
+			showroom: u.showroom,
+			permissions: u.permissions,
+			canOrder: await orderAccess(c, u),
+		}));
 	}
 	@Get("team")
 	team(@Req() req: IncomingMessage) {

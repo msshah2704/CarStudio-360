@@ -1,4 +1,6 @@
 "use client";
+import { Wordmark } from "./branding";
+import { studioName, useBrand, refreshBrand } from "./studio-name";
 import { FeatureBoundary } from "./boundary";
 import Link from "next/link";
 import Catalogue from "./catalogue";
@@ -27,9 +29,11 @@ async function request(path: string, data?: object) {
 	return res.json();
 }
 export default function Page() {
+	useBrand();
 	const [user, setUser] = useState<Staff>(),
 		[error, setError] = useState(""),
 		[busy, setBusy] = useState(true);
+
 	const [show, setShow] = useState(false);
 	const [team, setTeam] = useState<Staff[]>([]);
 	useEffect(() => {
@@ -67,6 +71,7 @@ export default function Page() {
 		act(async () => {
 			await request("auth/login", data);
 			setUser(await request("me"));
+			refreshBrand().catch(() => {});
 		});
 	}
 	if (show && user)
@@ -74,7 +79,7 @@ export default function Page() {
 			<FeatureBoundary back={() => setShow(false)}>
 				<Catalogue
 					permissions={user.permissions}
-					showroom={user.showroom}
+					showroom={studioName(user.showroom)}
 					back={() => setShow(false)}
 				/>
 			</FeatureBoundary>
@@ -82,9 +87,7 @@ export default function Page() {
 	return (
 		<main>
 			<section>
-				<strong>
-					<i /> CarStudio <em>360</em>
-				</strong>
+				<Wordmark />
 				<div className="drawing" aria-hidden="true">
 					<svg
 						viewBox="0 0 640 240"
@@ -120,7 +123,7 @@ export default function Page() {
 				{user ? (
 					<div>
 						<small>
-							{user.showroom} / {user.role}
+							{studioName(user.showroom)} / {user.role}
 						</small>
 						<h1>{user.name}</h1>
 						<p>Your staff session is active.</p>
@@ -148,6 +151,7 @@ export default function Page() {
 									await request("auth/logout", {});
 									setTeam([]);
 									setUser(undefined);
+									refreshBrand().catch(() => {});
 								})
 							}
 						>

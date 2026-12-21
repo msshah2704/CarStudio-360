@@ -200,6 +200,51 @@ export async function checkPortals(call, admin, create) {
 	);
 	const accounts = await (await call("accounts", admin)).json();
 	for (const member of [customer, staff]) {
+		for (const path of ["cms", "operations"]) {
+			assert.equal((await call(path, member.cookie)).status, 403);
+			assert.equal((await call(path, member.cookie, {})).status, 403);
+		}
+		assert.equal(
+			(await call("operations/document", member.cookie, { id: randomUUID() }))
+				.status,
+			403,
+		);
+	}
+	const client = accounts.find((a) => a.email === customer.email);
+	const invoice = {
+		kind: "invoice",
+		number: randomUUID(),
+		day: "2026-12-20",
+		person: client.id,
+		vehicle: "Demo",
+		reference: "",
+		taxType: "Non-GST",
+		lines: [{ quantity: 1, name: "Demo", price: "100.01" }],
+	};
+	const original = await call("operations", admin, invoice);
+	assert.equal(original.status, 201);
+	const { id: billId } = await original.json();
+	assert.equal((await call("operations", admin, invoice)).status, 409);
+	const payment = {
+		kind: "payment",
+		reference: billId,
+		amount: "60",
+		method: "Cash",
+		day: invoice.day,
+	};
+	const results = await Promise.all(
+		[1, 2].map(() => call("operations", admin, payment)),
+	);
+	assert.deepEqual(results.map((r) => r.status).sort(), [201, 400]);
+	const download = await (
+		await call("operations/document", admin, { id: billId })
+	).json();
+	assert.equal(download.document.total, "100.01");
+	assert.equal(download.entries.length, 1);
+	console.log(
+		"PASS CMS and payroll restrictions, invoice snapshot and concurrent overpayment guard",
+	);
+	for (const member of [customer, staff]) {
 		const { id, kind } = accounts.find((a) => a.email === member.email);
 		assert.equal(
 			(await call("accounts/toggle", admin, { id, kind, active: false }))

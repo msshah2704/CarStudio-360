@@ -2,6 +2,7 @@ import pg from "pg";
 import { write } from "../../apps/catalogue/catalogue.ts";
 import {
 	demoCars,
+	sampleCategories,
 	demoExtras,
 	sampleFit,
 } from "../../apps/web/app/demo/garage.ts";
@@ -52,7 +53,7 @@ try {
 		description,
 	} of demoExtras) {
 		const parent = await add("category", {
-			code: `CS-${category.toUpperCase()}`,
+			code: sampleCategories[category],
 			name: category,
 		});
 		if (!parent) continue;

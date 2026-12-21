@@ -1,9 +1,13 @@
 import "./style.css";
+import { BrandHead } from "./branding";
 export const metadata = { title: "CarStudio 360 · Showroom" };
 export default function Root({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang="en">
-			<body>{children}</body>
+			<body>
+				<BrandHead />
+				{children}
+			</body>
 		</html>
 	);
 }

@@ -1,109 +1,575 @@
+import { useBrand } from "./studio-name";
 import Link from "next/link";
-import { useState } from "react";
-import { demoCars } from "./demo/garage";
+import { useCallback, useEffect, useState } from "react";
+import {
+	siteFields,
+	type Content,
+	type PageRecord,
+} from "../../../packages/validation/operations";
+import { api } from "./studio-api";
 import { Photo } from "./studio-photo";
-
+import { compress } from "./compress";
+import { demoCars } from "./demo/garage";
+export type Live = { id: string; data: Content }[];
+const tabs = { about: "About Us", contact: "Contact Us", gallery: "Gallery" };
+type Tab = keyof typeof tabs;
+const fields = {
+	about: {
+		title: "Page title",
+		description: "Description",
+		history: "Our history",
+		mission: "Mission",
+		vision: "Vision",
+		showroom: "Showroom information",
+		alt: "Banner alt text",
+		seoTitle: "SEO title",
+		seoDescription: "SEO description",
+	},
+	contact: {
+		title: "Page title",
+		mobile: "Mobile",
+		secondary: "Secondary mobile",
+		whatsapp: "WhatsApp with country code",
+		email: "Email",
+		alternate: "Alternate email",
+		address: "Showroom address",
+		coordinates: "Latitude, longitude",
+		map: "Google Maps link",
+		hours: "Opening hours",
+		holidays: "Weekly holidays",
+		instagram: "Instagram",
+		facebook: "Facebook",
+		youtube: "YouTube",
+	},
+	gallery: {
+		title: "Image title",
+		description: "Description",
+		alt: "Alt text",
+		category: "Category",
+		position: "Display order",
+	},
+};
+const source = (s: string) => (s ? `data:image/jpeg;base64,${s}` : "");
+function sorted(rows: Live) {
+	return rows
+		.filter((r) => r.data.type === "image")
+		.sort(
+			(a, b) =>
+				Number(b.data.featured) - Number(a.data.featured) ||
+				a.data.position - b.data.position,
+		);
+}
+function rich(s: string) {
+	let offset = 0;
+	return s.split(/(\*\*[^*]+\*\*|_[^_]+_)/g).map((v) => {
+		offset += v.length;
+		return v.startsWith("**") ? (
+			<b key={`${offset}-${v}`}>{v.slice(2, -2)}</b>
+		) : v.startsWith("_") ? (
+			<em key={`${offset}-${v}`}>{v.slice(1, -1)}</em>
+		) : (
+			v
+		);
+	});
+}
+export function ContactLinks({ contact: d }: { contact?: Content }) {
+	if (!d) return null;
+	return (
+		<div className="choices contacts">
+			{[...new Set([d.mobile, d.secondary])].filter(Boolean).map((n) => (
+				<a key={n} href={`tel:${n}`}>
+					{n}
+				</a>
+			))}
+			{d.whatsapp && (
+				<a href={`https://wa.me/${d.whatsapp.replace(/\D/g, "")}`}>
+					WhatsApp ↗
+				</a>
+			)}
+			{[...new Set([d.email, d.alternate])].filter(Boolean).map((n) => (
+				<a key={n} href={`mailto:${n}`}>
+					{n}
+				</a>
+			))}
+		</div>
+	);
+}
 export function StudioInfo({
 	page,
-	showroom,
+	live,
+	preview = false,
 }: {
-	page: "about" | "contact" | "gallery";
-	showroom?: string;
+	page: Tab;
+	live: Live;
+	preview?: boolean;
 }) {
-	const [message, set] = useState(""),
-		[status, notify] = useState("");
+	const brand = useBrand();
+	const d = live.find((r) => r.id === page)?.data;
+	const pictures = sorted(live);
+	const [category, choose] = useState("");
+	useEffect(() => {
+		if (!preview && d?.seoTitle)
+			document.title = brand.name + " · " + d.seoTitle;
+		if (!preview && d?.seoDescription) {
+			const tag = document.createElement("meta");
+			tag.name = "description";
+			tag.content = d.seoDescription;
+			document.head.append(tag);
+			return () => tag.remove();
+		}
+	}, [d, preview, brand.name]);
 	if (page === "gallery")
 		return (
 			<>
 				<h1>Gallery</h1>
-				<p>Explore sample vehicles from the CarStudio 360 collection.</p>
-				<div className="models">
-					{demoCars
-						.filter(
-							(car, i, all) =>
-								all.findIndex((x) => x.image === car.image) === i,
-						)
-						.map((car) => (
-							<div className="model" key={car.id}>
-								<Photo name={car.model} image={car.image} />
-								<span>
-									<span>
-										<small>{car.make}</small>
-										{car.model}
-									</span>
-								</span>
-							</div>
-						))}
-				</div>
+				{pictures.length ? (
+					<>
+						<div className="choices">
+							{[
+								"",
+								...new Set(
+									pictures.map((r) => r.data.category).filter(Boolean),
+								),
+							].map((x) => (
+								<button
+									key={x}
+									type="button"
+									aria-pressed={category === x}
+									onClick={() => choose(x)}
+								>
+									{x || "All photos"}
+								</button>
+							))}
+						</div>
+						<div className="models">
+							{pictures
+								.filter((r) => !category || r.data.category === category)
+								.map(({ id, data: x }) => (
+									<div className="model" key={id}>
+										<Photo image={source(x.image)} name={x.alt || x.title} />
+										<span>
+											<span>
+												<small>{x.category}</small>
+												{x.title}
+											</span>
+										</span>
+										<p>{x.description}</p>
+									</div>
+								))}
+						</div>
+					</>
+				) : (
+					<>
+						<p>Sample vehicle collection</p>
+						<div className="models">
+							{demoCars
+								.filter((_, i) => i % 2 === 0)
+								.map((c) => (
+									<div className="model" key={c.id}>
+										<Photo image={c.image} name={c.model} />
+										<span>
+											{c.make} {c.model}
+										</span>
+									</div>
+								))}
+						</div>
+					</>
+				)}
 			</>
 		);
 	if (page === "about")
 		return (
-			<div className="hero">
-				<small>{showroom || "CarStudio 360"}</small>
-				<h1>About Us</h1>
+			<div
+				className="hero story"
+				style={
+					d?.image
+						? {
+								backgroundImage: `linear-gradient(90deg,#090b0ef5, #090b0e55),url(${source(d.image)})`,
+							}
+						: undefined
+				}
+			>
+				<small>{brand.name}</small>
+				<h1>{d?.title || "About Us"}</h1>
 				<p>
-					We help you choose upgrades that fit your car. Start with your model,
-					year and variant, then compare lighting, wheels, interior accessories
-					and paint protection.
+					{rich(
+						d?.description ||
+							"Choose your car, compare upgrades and bring your estimate to the studio to confirm fit, stock and installation costs.",
+					)}
 				</p>
-				<p>
-					Save your estimate and bring it to the studio to confirm fit, stock
-					and installation costs.
-				</p>
+				{(["history", "mission", "vision", "showroom"] as const).map(
+					(k) =>
+						d?.[k] && (
+							<div key={k}>
+								<h2>{fields.about[k]}</h2>
+								<p>{rich(d[k])}</p>
+							</div>
+						),
+				)}
 				<Link href="/showroom" className="cta">
 					Explore the showroom →
 				</Link>
 			</div>
 		);
+	const map =
+		d?.map ||
+		((d?.coordinates || d?.address) &&
+			`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.coordinates || d.address)}`);
 	return (
-		<div className="panel accountForm">
-			<small>{showroom || "CarStudio 360"}</small>
-			<h1>Contact Us</h1>
-			<p>
-				Include your car model, year and the upgrades you’re interested in.
-				Share your enquiry with the studio representative who invited you.
-			</p>
-			<label>
-				Your enquiry
-				<textarea
-					rows={6}
-					value={message}
-					placeholder="I have a 2026 Thar and would like a quote for seat covers…"
-					onChange={(e) => {
-						set(e.target.value);
-						notify("");
-					}}
-				/>
-			</label>
+		<div className="panel story">
+			<small>{brand.name}</small>
+			<h1>{d?.title || "Contact Us"}</h1>
+			{d ? (
+				<>
+					<ContactLinks contact={d} />
+					<p>{d.address}</p>
+					<p>
+						{d.hours} {d.holidays && ` · Closed ${d.holidays}`}
+					</p>
+					<div className="choices">
+						{map && (
+							<a className="cta" href={map}>
+								Google Maps ↗
+							</a>
+						)}
+						{(["instagram", "facebook", "youtube"] as const).map(
+							(k) =>
+								d[k] && (
+									<a key={k} href={d[k]}>
+										{fields.contact[k]} ↗
+									</a>
+								),
+						)}
+					</div>
+				</>
+			) : (
+				<p>
+					Contact your studio representative for current opening hours and
+					directions.
+				</p>
+			)}
+		</div>
+	);
+}
+export function SiteEditor() {
+	const [rows, set] = useState<PageRecord[]>([]),
+		[page, change] = useState<Tab>("about"),
+		[current, edit] = useState<PageRecord>(),
+		[busy, lock] = useState(true),
+		[message, notify] = useState(""),
+		[error, report] = useState(""),
+		[preview, see] = useState(false);
+	const open = useCallback(
+		(tab: Tab, list: PageRecord[], selected?: PageRecord) => {
+			change(tab);
+			see(false);
+			report("");
+			notify("");
+			edit(
+				selected ||
+					list.find((r) => r.id === tab) || {
+						id: tab === "gallery" ? crypto.randomUUID() : tab,
+						version: 0,
+						published: null,
+						draft: siteFields.parse({
+							title: tab === "gallery" ? "New image" : tabs[tab],
+							type: tab === "gallery" ? "image" : tab,
+							position: list.length + 1,
+						}),
+					},
+			);
+		},
+		[],
+	);
+	useEffect(() => {
+		api("cms")
+			.then((list) => {
+				set(list);
+				open("about", list);
+			})
+			.catch(() =>
+				report("Website editor unavailable. Reopen Website content."),
+			)
+			.finally(() => lock(false));
+	}, [open]);
+	async function run(fn: () => Promise<void>) {
+		lock(true);
+		report("");
+		notify("");
+		try {
+			await fn();
+		} catch (e) {
+			report(
+				String(e) === "Error: 409"
+					? "The content changed. Reopen Website content to refresh."
+					: "Unable to save. Check phone numbers, email, HTTPS links and image size. Reload to check any uploads already saved.",
+			);
+		} finally {
+			lock(false);
+		}
+	}
+	function update(k: string, v: string | number | boolean) {
+		if (current) edit({ ...current, draft: { ...current.draft, [k]: v } });
+	}
+	const photos = rows
+		.filter((r) => r.draft.type === "image")
+		.sort((a, b) => a.draft.position - b.draft.position);
+	async function refresh(id?: string, msg = "Saved") {
+		const list: PageRecord[] = await api("cms");
+		set(list);
+		open(
+			page,
+			list,
+			list.find((x) => x.id === id),
+		);
+		notify(msg);
+		window.dispatchEvent(new Event("site-updated"));
+	}
+	async function save(action: string) {
+		if (
+			!current ||
+			(action === "delete" && !confirm("Remove this image from the gallery?"))
+		)
+			return;
+		const { id, version, draft: data } = current;
+		await api("cms", { action, id, version, data });
+		await refresh(
+			id,
+			action === "publish"
+				? "Published."
+				: action === "save"
+					? "Draft saved."
+					: action === "delete"
+						? "Image removed."
+						: "Unpublished.",
+		);
+	}
+	async function move(from: string, to: string) {
+		const order = photos.slice();
+		const a = order.findIndex((x) => x.id === from),
+			b = order.findIndex((x) => x.id === to);
+		if (a < 0 || b < 0 || a === b) return;
+		order.splice(b, 0, ...order.splice(a, 1));
+		await api("cms", {
+			order: order.map((x) => ({ id: x.id, version: x.version })),
+		});
+		await refresh(current?.id, "Gallery order updated.");
+	}
+	return (
+		<div className="panel ops">
 			<div className="choices">
-				<button
-					type="button"
-					disabled={!message.trim()}
-					onClick={async () => {
-						try {
-							await navigator.clipboard.writeText(message);
-							notify(
-								"Copied. Paste your enquiry into a message to your studio.",
-							);
-						} catch {
-							notify("Select the text above and copy it manually.");
-						}
-					}}
-				>
-					Copy enquiry
-				</button>
-				<a
-					className="cta"
-					href={`mailto:?subject=${encodeURIComponent(`${showroom || "CarStudio 360"} enquiry`)}&body=${encodeURIComponent(message)}`}
-				>
-					Open email draft
-				</a>
+				{(Object.keys(tabs) as Tab[]).map((t) => (
+					<button
+						key={t}
+						disabled={busy}
+						type="button"
+						aria-pressed={t === page}
+						onClick={() => open(t, rows)}
+					>
+						{tabs[t]}
+					</button>
+				))}
 			</div>
-			<p role="status">
-				{status ||
-					"Add your studio’s email address in the draft before sending."}
-			</p>
+			{busy && <p role="status">Working…</p>}
+			{error && <p role="alert">{error}</p>}
+			{message && <p role="status">{message}</p>}
+			{current && (
+				<fieldset disabled={busy}>
+					{page === "gallery" && (
+						<>
+							<label>
+								Upload gallery images
+								<input
+									type="file"
+									accept="image/jpeg,image/png,image/webp"
+									multiple
+									onChange={(e) => {
+										const files = Array.from(e.target.files || []);
+										e.target.value = "";
+										run(async () => {
+											let id = "";
+											for (const [i, file] of files.entries()) {
+												id = crypto.randomUUID();
+												await api("cms", {
+													id,
+													version: 0,
+													action: "save",
+													data: {
+														type: "image",
+														title: file.name.slice(0, 150),
+														image: await compress(file),
+														position: photos.length + i + 1,
+													},
+												});
+											}
+											await refresh(
+												id,
+												"Uploaded as drafts. Select each image to publish.",
+											);
+										});
+									}}
+								/>
+							</label>
+							<p>Drag photos to reorder. Featured photos appear first.</p>
+							<div className="thumbs">
+								{photos.map((r) => (
+									<button
+										type="button"
+										key={r.id}
+										draggable
+										onDragStart={(e) =>
+											e.dataTransfer.setData("text/plain", r.id)
+										}
+										onDragOver={(e) => e.preventDefault()}
+										onDrop={(e) => {
+											e.preventDefault();
+											const from = e.dataTransfer.getData("text/plain");
+											run(() => move(from, r.id));
+										}}
+										className="quiet"
+										aria-pressed={current.id === r.id}
+										onClick={() => open(page, rows, r)}
+									>
+										<Photo image={source(r.draft.image)} name={r.draft.title} />
+										{r.draft.title} · {r.published ? "Live" : "Draft"}
+									</button>
+								))}
+							</div>
+						</>
+					)}
+					{(page !== "gallery" || current.version > 0) && (
+						<>
+							<div className="row">
+								<h2>{tabs[page]}</h2>
+								<small>
+									{current.published
+										? "Published version online"
+										: "Unpublished"}
+								</small>
+							</div>
+							{page === "about" && (
+								<p>
+									Wrap text in **double stars** for bold or _underscores_ for
+									italics.
+								</p>
+							)}
+							<div className="fields">
+								{Object.entries(fields[page]).map(([k, name]) => {
+									const val = String(current.draft[k as keyof Content] ?? "");
+									const long = [
+										"history",
+										"mission",
+										"vision",
+										"description",
+										"address",
+									].includes(k);
+									return (
+										<label key={k} htmlFor={`cms-${k}`}>
+											{name}
+											{long ? (
+												<textarea
+													rows={4}
+													id={`cms-${k}`}
+													value={val}
+													onChange={(e) => update(k, e.target.value)}
+												/>
+											) : (
+												<input
+													id={`cms-${k}`}
+													value={val}
+													type={k === "position" ? "number" : "text"}
+													onChange={(e) =>
+														update(
+															k,
+															k === "position"
+																? Number(e.target.value)
+																: e.target.value,
+														)
+													}
+												/>
+											)}
+										</label>
+									);
+								})}
+							</div>
+							{page === "gallery" && (
+								<label>
+									<input
+										type="checkbox"
+										checked={current.draft.featured}
+										onChange={(e) => update("featured", e.target.checked)}
+									/>{" "}
+									Featured
+								</label>
+							)}
+							{page !== "contact" && (
+								<>
+									<label>
+										{page === "about" ? "Banner image" : "Replace image"}
+										<input
+											type="file"
+											accept="image/jpeg,image/png,image/webp"
+											onChange={(e) => {
+												const file = e.target.files?.[0];
+												if (file)
+													run(async () =>
+														update("image", await compress(file)),
+													);
+											}}
+										/>
+									</label>
+									{current.draft.image && (
+										<div className="thumbs">
+											<Photo
+												image={source(current.draft.image)}
+												name={current.draft.alt || current.draft.title}
+											/>
+											{page === "about" && (
+												<button
+													className="quiet"
+													type="button"
+													onClick={() => update("image", "")}
+												>
+													Remove banner
+												</button>
+											)}
+										</div>
+									)}
+								</>
+							)}
+							<div className="choices">
+								<button type="button" onClick={() => see(!preview)}>
+									{preview ? "Close preview" : "Preview"}
+								</button>
+								{[
+									"save",
+									"publish",
+									...(current.published ? ["unpublish"] : []),
+									...(page === "gallery" ? ["delete"] : []),
+								].map((a) => (
+									<button
+										key={a}
+										type="button"
+										aria-pressed={a === "publish"}
+										onClick={() => run(() => save(a))}
+									>
+										{a === "save"
+											? "Save draft"
+											: a[0].toUpperCase() + a.slice(1)}
+									</button>
+								))}
+							</div>
+							{preview && siteFields.safeParse(current.draft).success && (
+								<StudioInfo
+									preview
+									page={page}
+									live={[{ id: current.id, data: current.draft }]}
+								/>
+							)}
+						</>
+					)}
+				</fieldset>
+			)}
 		</div>
 	);
 }

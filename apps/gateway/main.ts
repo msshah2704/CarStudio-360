@@ -16,6 +16,19 @@ setInterval(() => limits.clear(), 60000).unref();
 const origin = process.env.WEB_ORIGIN;
 if (!origin) throw Error("Missing WEB_ORIGIN");
 const identityRoutes = [
+	"GET branding",
+	"POST branding",
+	"GET cms/public",
+	"GET cms",
+	"POST cms",
+	"GET operations",
+	"GET staff/customers",
+	"GET customer/invoices",
+	"GET staff/order-customers",
+	"POST staff/orders",
+	"POST operations",
+	"POST operations/directory",
+	"POST operations/document",
 	"GET me",
 	"GET team",
 	"GET audit",

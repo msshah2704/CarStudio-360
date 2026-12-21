@@ -1,3 +1,4 @@
+import { Wordmark } from "./branding";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 import { Button } from "../../../packages/ui";
@@ -21,7 +22,6 @@ const title = (r: Row) =>
 export default function Catalogue({
 	permissions,
 	demo = false,
-	showroom,
 	back,
 }: {
 	permissions: string[];
@@ -167,7 +167,7 @@ export default function Catalogue({
 						Create admin account ↗
 					</a>
 				)}
-				<small>{showroom}</small>
+				<Wordmark />
 			</header>
 			<h1>Catalogue</h1>
 			{demo && (

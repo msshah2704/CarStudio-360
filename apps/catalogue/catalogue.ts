@@ -89,6 +89,19 @@ export async function write(c: Connection, u: User, input: unknown) {
 				throw new BadRequestException(
 					"Check fields. Codes and units are permanent.",
 				);
+			if (cmd.kind === "category") {
+				d.name = d.name.replace(/\s+/g, " ");
+				if (
+					active.some(
+						(r) =>
+							r.kind === "category" &&
+							r.id !== id &&
+							r.data.name.trim().replace(/\s+/g, " ").toLowerCase() ===
+								d.name.toLowerCase(),
+					)
+				)
+					throw new ConflictException("Category name already exists");
+			}
 			if (cmd.kind === "vehicle") {
 				const same = (r: Row) =>
 					vehicleIdentity.every(

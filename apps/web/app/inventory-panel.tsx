@@ -1,3 +1,4 @@
+import { VehicleTransfer } from "./vehicle-transfer";
 import { type FormEvent, useCallback, useState, useEffect } from "react";
 import { Pencil, Plus, Search, ArrowLeft } from "lucide-react";
 import { type Row, units } from "../../../packages/validation/catalogue";
@@ -73,6 +74,10 @@ function FitTags({
 }
 export function Inventory({ admin }: { admin: boolean }) {
 	const [rows, set] = useState<Row[]>([]),
+		[selected, selectProducts] = useState<string[]>([]),
+		[destination, setDestination] = useState(""),
+		[renaming, rename] = useState(false),
+		[category, chooseCategory] = useState(""),
 		[stock, balances] = useState<Record<string, Row> | null>(null),
 		[query, search] = useState(""),
 		[error, report] = useState(""),
@@ -94,16 +99,154 @@ export function Inventory({ admin }: { admin: boolean }) {
 			.finally(() => lock(false));
 	}, [load]);
 	const ofKind = (k: string) => rows.filter((r) => r.kind === k);
-	const skus = ofKind("sku"),
+	const skus = rows.filter((r) => r.kind === "sku" || r.kind === "service"),
 		vehicles = ofKind("vehicle"),
 		categories = ofKind("category");
-	const items = skus.filter((r) =>
-		[r.data.name, r.data.code, r.data.brand, r.data.tags]
-			.join(" ")
-			.toLowerCase()
-			.includes(query.trim().toLowerCase()),
+	const names = new Map(categories.map((c) => [c.id, c.data.name]));
+	const group = categories.find((c) => c.id === category);
+	const linked = rows.filter((r) => group && r.data.parent === group.id);
+	function clearSelection() {
+		selectProducts([]);
+		setDestination("");
+	}
+	function filterCategory(id: string) {
+		clearSelection();
+		rename(false);
+		chooseCategory(id);
+		search("");
+		notify("");
+		report("");
+	}
+	async function change(
+		path: string,
+		body: object,
+		next: string,
+		message: string,
+	) {
+		lock(true);
+		report("");
+		notify("");
+		try {
+			const result = await api(path, body);
+			filterCategory(
+				next || (path === "catalogue" && "kind" in body ? result.id : ""),
+			);
+			notify(message);
+			await load().catch(() =>
+				report("Saved. Refresh Inventory to see the updated list."),
+			);
+			return true;
+		} catch (e) {
+			report(
+				String(e) === "Error: 409"
+					? "Check for duplicate names, linked records or pending stock counts. Refresh Inventory before retrying."
+					: "Could not confirm the change. Refresh Inventory and check the records.",
+			);
+			return false;
+		} finally {
+			lock(false);
+		}
+	}
+	async function saveCategory(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const form = event.currentTarget;
+		const name = String(new FormData(form).get("category"))
+			.trim()
+			.replace(/\s+/g, " ");
+		const target = renaming ? group : undefined;
+		notify("");
+		report("");
+		if (
+			!name ||
+			categories.some(
+				(c) =>
+					c.id !== target?.id &&
+					c.data.name.toLowerCase() === name.toLowerCase(),
+			)
+		)
+			return report("Enter a new, unique category name.");
+		if (
+			await change(
+				"catalogue",
+				{
+					action: "save",
+					kind: "category",
+					id: target?.id,
+					version: target?.version,
+					data: {
+						...(target?.data ?? {
+							code: `CAT-${crypto.randomUUID().slice(0, 12)}`,
+						}),
+						name,
+					},
+				},
+				target?.id || "",
+				target
+					? `Category renamed to ${name}.`
+					: `${name} created. Add a product or move existing products here.`,
+			)
+		)
+			form.reset();
+	}
+	function removeCategory() {
+		if (
+			!group ||
+			linked.length ||
+			!confirm(`Delete empty category “${group.data.name}”?`)
+		)
+			return;
+		change(
+			"catalogue",
+			{ action: "archive", id: group.id, version: group.version },
+			"",
+			"Category deleted.",
+		);
+	}
+	const moving = skus.filter(
+		(r) => selected.includes(r.id) && r.data.parent !== destination,
 	);
+	function moveProducts() {
+		if (
+			!destination ||
+			!moving.length ||
+			moving.length > 100 ||
+			!confirm(`Move ${moving.length} products to ${names.get(destination)}?`)
+		)
+			return;
+		change(
+			"items",
+			{
+				destination,
+				products: moving.map(({ id, version }) => ({ id, version })),
+			},
+			destination,
+			`Moved ${moving.length} to ${names.get(destination)}.`,
+		);
+	}
+	const items = skus.filter(
+		(r) =>
+			(!category || r.data.parent === category) &&
+			[
+				names.get(r.data.parent),
+				r.data.name,
+				r.data.code,
+				r.data.brand,
+				r.data.tags,
+			]
+				.join(" ")
+				.toLowerCase()
+				.includes(query.trim().toLowerCase()),
+	);
+	const groups = new Map<string, Row[]>();
+	for (const row of items) {
+		const key = row.data.parent;
+		const entries = groups.get(key) ?? [];
+		entries.push(row);
+		groups.set(key, entries);
+	}
 	function open(row?: Row | null) {
+		clearSelection();
+		rename(false);
 		edit(row);
 		upload("");
 		report("");
@@ -124,27 +267,31 @@ export function Inventory({ admin }: { admin: boolean }) {
 			minimum,
 			quantity,
 		} = values;
-		const data = {
-			code: `P-${crypto.randomUUID().slice(0, 12)}`,
-			product: name,
-			variant: "Standard",
-			...current?.data,
-			tags: values.tags,
-			fitMode: values.fitMode || "Tagged",
-			name,
-			price,
-			description,
-			parent,
-			unit,
-			installation,
-			brand,
-			minimum,
-		};
+		const data =
+			current?.kind === "service"
+				? { ...current.data, name, parent, price, scope: description }
+				: {
+						code: `P-${crypto.randomUUID().slice(0, 12)}`,
+						product: name,
+						variant: "Standard",
+						...current?.data,
+						tags: values.tags,
+						fitMode: values.fitMode || "Tagged",
+						name,
+						price,
+						description,
+						parent,
+						unit,
+						installation,
+						brand,
+						minimum,
+					};
 		lock(true);
 		report("");
 		try {
 			const previous = current ? (stock?.[current.id]?.quantity ?? null) : null;
 			await api("items", {
+				kind: current?.kind ?? "sku",
 				id: current?.id,
 				version: current?.version,
 				data,
@@ -154,6 +301,7 @@ export function Inventory({ admin }: { admin: boolean }) {
 			});
 			open();
 			search("");
+			if (category) chooseCategory(parent);
 			notify(`${name} saved.`);
 			await load().catch(() =>
 				report("Saved. Reopen Inventory to refresh the list."),
@@ -169,10 +317,11 @@ export function Inventory({ admin }: { admin: boolean }) {
 		}
 	}
 	const data = current?.data;
+	const service = current?.kind === "service";
 	const count = current ? stock?.[current.id] : null;
 	if (admin && current !== undefined)
 		return (
-			<form className="editor panel" onSubmit={save}>
+			<form className="panel" onSubmit={save}>
 				<div className="row">
 					<button
 						type="button"
@@ -182,7 +331,13 @@ export function Inventory({ admin }: { admin: boolean }) {
 					>
 						<ArrowLeft size={16} /> Cancel
 					</button>
-					<h2>{current ? "Edit product" : "Add product"}</h2>
+					<h2>
+						{service
+							? "Edit service"
+							: current
+								? "Edit product"
+								: "Add product"}
+					</h2>
 				</div>
 				<div className="editGrid">
 					<div>
@@ -227,7 +382,11 @@ export function Inventory({ admin }: { admin: boolean }) {
 						</label>
 						<label>
 							Category
-							<select name="parent" required defaultValue={data?.parent}>
+							<select
+								name="parent"
+								required
+								defaultValue={data?.parent || category || undefined}
+							>
 								{categories.map((c) => (
 									<option key={c.id} value={c.id}>
 										{c.data.name}
@@ -238,30 +397,35 @@ export function Inventory({ admin }: { admin: boolean }) {
 						{!categories.length && (
 							<p>Add a category in Manage catalogue first.</p>
 						)}
-						<label>
-							Brand
-							<input
-								name="brand"
-								required
-								defaultValue={data?.brand || "Studio"}
-								maxLength={120}
-							/>
-						</label>
-						<label>
-							Unit
-							<select name="unit" defaultValue={data?.unit}>
-								{(data ? [data.unit] : units).map((u) => (
-									<option key={u}>{u}</option>
-								))}
-							</select>
-						</label>
+						{!service && (
+							<>
+								<label>
+									Brand
+									<input
+										name="brand"
+										required
+										defaultValue={data?.brand || "Studio"}
+										maxLength={120}
+									/>
+								</label>
+								<label>
+									Unit
+									<select name="unit" defaultValue={data?.unit}>
+										{(data ? [data.unit] : units).map((u) => (
+											<option key={u}>{u}</option>
+										))}
+									</select>
+								</label>
+							</>
+						)}
 						<label className="wide">
 							Description
 							<textarea
 								name="description"
 								maxLength={250}
 								rows={3}
-								defaultValue={data?.description}
+								required={service}
+								defaultValue={service ? data?.scope : data?.description}
 							/>
 						</label>
 						<label>
@@ -275,71 +439,77 @@ export function Inventory({ admin }: { admin: boolean }) {
 								defaultValue={data?.price}
 							/>
 						</label>
-						<label>
-							Installation (₹)
-							<input
-								type="number"
-								required
-								min="0"
-								step="0.01"
-								name="installation"
-								defaultValue={data?.installation || "0"}
-							/>
-						</label>
-						<label>
-							Stock quantity
-							<input
-								type="number"
-								min="0"
-								step="0.001"
-								name="quantity"
-								disabled={!stock || !!count?.pending}
-								placeholder={stock ? "Not counted" : "Unavailable"}
-								defaultValue={count?.quantity ?? ""}
-							/>
-						</label>
-						<label>
-							Low stock threshold
-							<input
-								type="number"
-								required
-								min="0"
-								step="0.001"
-								name="minimum"
-								defaultValue={data?.minimum || "0"}
-							/>
-						</label>
-						<label className="wide">
-							Accessory tags (comma separated)
-							<input
-								name="tags"
-								maxLength={250}
-								placeholder="Seat covers, leather, interior"
-								defaultValue={data?.tags}
-							/>
-						</label>
-						{current &&
-							ofKind("fit").some(
-								(f) =>
-									f.data.parent === current.id &&
-									f.data.decision === "Allow" &&
-									f.data.evidence !== "Studio selection",
-							) && (
-								<label className="wide">
-									Existing catalogue rules
-									<select
-										name="fitMode"
-										defaultValue={data?.fitMode || "Tagged"}
-									>
-										<option value="Tagged">Only selected vehicle tags</option>
-										<option value="Rules">
-											Include advanced catalogue matches
-										</option>
-									</select>
-									Review tags before saving. Tag-only matching replaces broader
-									permissions.
+						{!service && (
+							<>
+								<label>
+									Installation (₹)
+									<input
+										type="number"
+										required
+										min="0"
+										step="0.01"
+										name="installation"
+										defaultValue={data?.installation || "0"}
+									/>
 								</label>
-							)}
+								<label>
+									Stock quantity
+									<input
+										type="number"
+										min="0"
+										step="0.001"
+										name="quantity"
+										disabled={!stock || !!count?.pending}
+										placeholder={stock ? "Not counted" : "Unavailable"}
+										defaultValue={count?.quantity ?? ""}
+									/>
+								</label>
+								<label>
+									Low stock threshold
+									<input
+										type="number"
+										required
+										min="0"
+										step="0.001"
+										name="minimum"
+										defaultValue={data?.minimum || "0"}
+									/>
+								</label>
+								<label className="wide">
+									Accessory tags (comma separated)
+									<input
+										name="tags"
+										maxLength={250}
+										placeholder="Seat covers, leather, interior"
+										defaultValue={data?.tags}
+									/>
+								</label>
+								{current &&
+									ofKind("fit").some(
+										(f) =>
+											f.data.parent === current.id &&
+											f.data.decision === "Allow" &&
+											f.data.evidence !== "Studio selection",
+									) && (
+										<label className="wide">
+											Existing catalogue rules
+											<select
+												name="fitMode"
+												defaultValue={data?.fitMode || "Tagged"}
+											>
+												<option value="Tagged">
+													Only selected vehicle tags
+												</option>
+												<option value="Rules">
+													Include advanced catalogue matches
+												</option>
+											</select>
+											Review tags before saving. Tag-only matching replaces
+											broader permissions.
+										</label>
+									)}
+							</>
+						)}
 						<FitTags
 							vehicles={vehicles}
 							initial={ofKind("fit")
@@ -377,74 +547,254 @@ export function Inventory({ admin }: { admin: boolean }) {
 		);
 	return (
 		<>
-			<div className="filterLine">
-				<label className="lookup">
-					<Search size={16} />
-					<input
-						type="search"
-						aria-label="Search products"
-						placeholder="Search products or tags"
-						value={query}
-						onChange={(e) => search(e.target.value)}
-					/>
+			{admin && (
+				<VehicleTransfer
+					inventory
+					rows={rows}
+					busy={busy}
+					lock={lock}
+					reload={async () => {
+						filterCategory("");
+						await load();
+					}}
+				/>
+			)}
+			<div className="inventoryTools">
+				<label>
+					Category
+					<select
+						aria-label="Inventory category"
+						disabled={busy}
+						value={category}
+						onChange={(e) => filterCategory(e.target.value)}
+					>
+						<option value="">All categories ({skus.length})</option>
+						{categories.map((c) => (
+							<option key={c.id} value={c.id}>
+								{c.data.name} (
+								{skus.filter((s) => s.data.parent === c.id).length})
+							</option>
+						))}
+					</select>
 				</label>
-				<span>
-					{items.length} products · {vehicles.length} vehicle variants
-				</span>
+				<label>
+					Find products
+					<span className="lookup">
+						<Search size={16} />
+						<input
+							type="search"
+							aria-label="Search products"
+							placeholder="Search products or tags"
+							value={query}
+							disabled={busy}
+							onChange={(e) => {
+								clearSelection();
+								search(e.target.value);
+							}}
+						/>
+					</span>
+				</label>
 				{admin && (
-					<button type="button" disabled={busy} onClick={() => open(null)}>
+					<button
+						type="button"
+						disabled={busy || !categories.length}
+						onClick={() => open(null)}
+					>
 						<Plus size={17} />
 						Add product
 					</button>
 				)}
 			</div>
+			{admin && (
+				<div className="categoryActions">
+					<form
+						key={renaming ? category : "create"}
+						className="newCategory"
+						onSubmit={saveCategory}
+					>
+						<input
+							name="category"
+							aria-label={renaming ? "Category name" : "New category name"}
+							placeholder="New category name"
+							defaultValue={renaming ? group?.data.name : ""}
+							maxLength={renaming ? 250 : 60}
+							disabled={busy}
+							required
+						/>
+						<button type="submit" className="quiet" disabled={busy}>
+							{renaming ? "Save category" : "Create category"}
+						</button>
+					</form>
+					{group && (
+						<div className="row">
+							<button
+								type="button"
+								className="quiet"
+								disabled={busy}
+								onClick={() => rename(!renaming)}
+							>
+								{renaming ? "Cancel" : "Edit category"}
+							</button>
+							{!renaming && (
+								<button
+									type="button"
+									className="quiet"
+									disabled={busy || !!linked.length}
+									onClick={removeCategory}
+								>
+									Delete category
+								</button>
+							)}
+						</div>
+					)}
+					{group && !!linked.length && !renaming && (
+						<p>
+							Move linked products, services or subcategories before deleting
+							this category.
+						</p>
+					)}
+				</div>
+			)}
 			{error && <p role="alert">{error}</p>}
 			{notice && <p role="status">{notice}</p>}
 			{busy && <p>Loading inventory…</p>}
-			<div className="products">
-				{items.map((r) => {
-					const b = stock?.[r.id],
-						d = r.data;
-					return (
-						<div className="tile" key={r.id}>
-							<Photo image={d.image} name={d.name} />
-							<div className="details">
-								<small>{d.code}</small>
-								<h3>{d.name}</h3>
-								<p>{d.description}</p>
-								{d.tags && <small>{d.tags}</small>}
-								<span>
-									{!stock
-										? "Stock unavailable"
-										: b?.pending
-											? "Count pending"
-											: b?.quantity != null
-												? `${Number(b.quantity)} in stock · ${d.unit}${Number(b.quantity) <= Number(d.minimum) ? " · Low stock" : ""}`
-												: "Not counted"}
-								</span>
-								<div className="row">
-									<b>
-										₹
-										{Number(d.price).toLocaleString("en-IN", {
-											maximumFractionDigits: 2,
-										})}
-									</b>
-									{admin && (
-										<button
-											type="button"
-											className="quiet"
-											onClick={() => open(r)}
-										>
-											<Pencil size={14} />
-											Edit product
-										</button>
-									)}
+			<h3>
+				{names.get(category) || "All products"} · {items.length}
+			</h3>
+			{!busy && !items.length && (
+				<p>
+					{query
+						? "No matching products."
+						: "No products in this category yet."}
+				</p>
+			)}
+			{admin && items.length > 0 && (
+				<div className="moveTools">
+					<label>
+						<input
+							type="checkbox"
+							disabled={busy}
+							checked={selected.length === items.length}
+							onChange={(e) =>
+								selectProducts(e.target.checked ? items.map((r) => r.id) : [])
+							}
+						/>{" "}
+						Select all ({items.length})
+					</label>
+					{selected.length > 0 && (
+						<>
+							<span>{selected.length} selected</span>
+							<select
+								aria-label="Move to category"
+								disabled={busy}
+								value={destination}
+								onChange={(e) => setDestination(e.target.value)}
+							>
+								<option value="">Move to category…</option>
+								{categories
+									.filter((c) => c.id !== category)
+									.map((c) => (
+										<option key={c.id} value={c.id}>
+											{c.data.name}
+										</option>
+									))}
+							</select>
+							<button
+								type="button"
+								disabled={
+									busy || !destination || !moving.length || moving.length > 100
+								}
+								onClick={moveProducts}
+							>
+								Move products ({moving.length})
+							</button>
+							{moving.length > 100 && <p>Move up to 100 products at a time.</p>}
+							{destination && moving.length < selected.length && (
+								<span>Products already in this category will stay there.</span>
+							)}
+						</>
+					)}
+				</div>
+			)}
+			{Array.from(groups)
+				.sort(([a], [b]) =>
+					(names.get(a) || "").localeCompare(names.get(b) || ""),
+				)
+				.map(([parent, products]) => (
+					<div className="products stockList" key={parent}>
+						{!category && (
+							<h3 className="groupName">
+								{names.get(parent) || "Uncategorised"} · {products.length}
+							</h3>
+						)}
+						{products.map((r) => {
+							const b = stock?.[r.id],
+								d = r.data;
+							return (
+								<div className="tile" key={r.id}>
+									<div className="thumbnail">
+										{admin && (
+											<input
+												type="checkbox"
+												aria-label={`Select ${d.name}`}
+												checked={selected.includes(r.id)}
+												disabled={busy}
+												onChange={(e) =>
+													selectProducts(
+														e.target.checked
+															? [...selected, r.id]
+															: selected.filter((id) => id !== r.id),
+													)
+												}
+											/>
+										)}
+										<Photo image={d.image} name={d.name} />
+									</div>
+									<div className="details">
+										<small>
+											{names.get(d.parent) || "Uncategorised"} · {d.code}
+										</small>
+										<h3>{d.name}</h3>
+										<p>{d.description || d.scope}</p>
+										{d.tags && <small>{d.tags}</small>}
+										<span>
+											{r.kind === "service"
+												? "Service · No stock required"
+												: !stock
+													? "Stock unavailable"
+													: b?.pending
+														? "Count pending"
+														: b?.quantity != null
+															? `${Number(b.quantity)} in stock · ${d.unit}${Number(b.quantity) <= Number(d.minimum) ? " · Low stock" : ""}`
+															: "Not counted"}
+										</span>
+										<div className="row">
+											<b>
+												₹
+												{Number(d.price).toLocaleString("en-IN", {
+													maximumFractionDigits: 2,
+												})}
+											</b>
+											{admin && (
+												<button
+													type="button"
+													className="quiet"
+													disabled={busy}
+													onClick={() => open(r)}
+												>
+													<Pencil size={14} />
+													{r.kind === "service"
+														? "Edit service"
+														: "Edit product"}
+												</button>
+											)}
+										</div>
+									</div>
 								</div>
-							</div>
-						</div>
-					);
-				})}
-			</div>
+							);
+						})}
+					</div>
+				))}
 		</>
 	);
 }

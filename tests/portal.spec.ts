@@ -103,7 +103,9 @@ test("main menu follows the session role across showroom and portal pages", asyn
 	await links.filter({ hasText: "Staff" }).click();
 	await expect(page).toHaveURL("/staff");
 	await menu(admin);
-	await expect(page.getByRole("button", { name: "Vehicles" })).toHaveCount(0);
+	await expect(
+		page.getByRole("heading", { name: "Staff", exact: true }),
+	).toBeVisible();
 	role = "Inventory";
 	await page.goto("/admin");
 	await expect(page).toHaveURL("/staff");
@@ -128,4 +130,174 @@ test("main menu follows the session role across showroom and portal pages", asyn
 		await menu(customer);
 	}
 	await expect(page.locator(".models .photo")).toHaveCount(6);
+});
+
+test("inventory has one active section and a compact tablet selector", async ({
+	page,
+}) => {
+	await page.route("**/api/v1/**", async (route) => {
+		const path = new URL(route.request().url()).pathname.split("/").pop();
+		const json =
+			path === "me"
+				? {
+						role: "Owner",
+						name: "QA",
+						showroom: "North Studio",
+						permissions: [
+							"accounts.manage",
+							"catalogue.read",
+							"catalogue.write",
+							"customers.invite",
+						],
+					}
+				: path === "catalogue"
+					? {
+							rows: [
+								{
+									id: "lights",
+									kind: "category",
+									data: { name: "Headlights" },
+								},
+								{
+									id: "led",
+									kind: "sku",
+									data: {
+										name: "LED pair",
+										parent: "lights",
+										price: "2000",
+										code: "LED",
+									},
+								},
+							],
+						}
+					: path === "public"
+						? []
+						: {};
+		await route.fulfill({ json });
+	});
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto("/admin?section=products");
+	await expect(
+		page.locator(".dashboardNav button[aria-pressed=true]"),
+	).toHaveText(["Inventory"]);
+	await expect(page.locator("body")).not.toContainText(/north studio/i);
+	for (const width of [932, 375, 320]) {
+		await page.setViewportSize({ width, height: 810 });
+		await expect(page.getByLabel("Dashboard section")).toHaveValue("products");
+		await expect(page.locator(".stockList .tile")).toContainText("Headlights");
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth),
+		).toBeLessThanOrEqual(width);
+	}
+	await page.getByLabel("Dashboard section").selectOption("staff");
+	await expect(
+		page.getByRole("heading", { name: "Create staff account" }).first(),
+	).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel("Dashboard section")).toHaveValue("staff");
+});
+
+test("admin moves selected inventory and can delete only an empty category", async ({
+	page,
+}) => {
+	const rows = [
+		{
+			id: "a",
+			kind: "category",
+			version: 1,
+			data: { name: "Lights", code: "A" },
+		},
+		{
+			id: "b",
+			kind: "category",
+			version: 1,
+			data: { name: "Headlights", code: "B" },
+		},
+		...["LED", "Halogen"].map((name) => ({
+			id: name,
+			kind: "sku",
+			version: 2,
+			data: { name, code: name, parent: "a", price: "2000" },
+		})),
+	];
+	let move: unknown;
+	await page.route("**/api/v1/**", async (route) => {
+		const path = new URL(route.request().url()).pathname.split("/").pop();
+		if (path === "items") {
+			move = route.request().postDataJSON();
+			for (const row of rows) if ("parent" in row.data) row.data.parent = "b";
+		}
+		await route.fulfill({
+			json:
+				path === "me"
+					? {
+							name: "QA",
+							role: "Owner",
+							permissions: [
+								"accounts.manage",
+								"catalogue.read",
+								"catalogue.write",
+								"price.edit",
+							],
+						}
+					: path === "catalogue"
+						? { rows }
+						: path === "public"
+							? []
+							: {},
+		});
+	});
+	await page.goto("/admin?section=products");
+	const category = page.getByLabel("Inventory category");
+	await category.selectOption("a");
+	const remove = page.getByRole("button", { name: "Delete category" });
+	await expect(remove).toBeDisabled();
+	await page.getByLabel("Select all (2)").check();
+	await page.getByLabel("Move to category").selectOption("b");
+	page.once("dialog", (d) => d.accept());
+	await page.getByRole("button", { name: "Move products (2)" }).click();
+	await expect(category).toHaveValue("b");
+	expect(move).toEqual({
+		destination: "b",
+		products: [
+			{ id: "LED", version: 2 },
+			{ id: "Halogen", version: 2 },
+		],
+	});
+	await expect(remove).toBeDisabled();
+	await category.selectOption("a");
+	await expect(remove).toBeEnabled();
+});
+
+test("360 preview responds to upgrades, rotation and removal", async ({
+	page,
+}) => {
+	await page.goto("/showroom");
+	await page.locator(".model").filter({ hasText: "Scorpio-N" }).click();
+	const canvas = page.locator(".vehicleView canvas").first();
+	await expect(canvas).toBeVisible();
+	const pixels = () =>
+		canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+	const original = await pixels();
+	for (const name of [
+		"Apex alloy wheel",
+		"LED projector headlights",
+		"Paint protection film (PPF)",
+	]) {
+		const before = await pixels();
+		await page
+			.getByRole("button", { name: `Add ${name}`, exact: true })
+			.click();
+		await expect.poll(async () => (await pixels()) !== before).toBe(true);
+	}
+	const wrapped = await pixels();
+	await page.getByLabel(/PPF finish/).selectOption("Emerald");
+	await expect.poll(async () => (await pixels()) !== wrapped).toBe(true);
+	await page.getByRole("button", { name: "Rear", exact: true }).click();
+	await expect(page.getByLabel("Rotate car")).toHaveValue("180");
+	await page.getByRole("button", { name: "360°", exact: true }).click();
+	for (let i = 0; i < 3; i++)
+		await page.locator(".estimate .choices button").first().click();
+	await expect.poll(async () => (await pixels()) === original).toBe(true);
+	await expect(page.locator(".estimate h2")).toHaveText("₹0");
 });

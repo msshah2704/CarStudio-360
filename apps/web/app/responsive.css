@@ -1,0 +1,436 @@
+.studio .sessionActions a[title] svg {
+	display: none;
+}
+@media screen and (max-width: 370px) {
+	.studio .sessionActions button svg {
+		display: none;
+	}
+	.studio.garage header strong {
+		font-size: 17px;
+	}
+}
+.studio .sessionActions a[title] {
+	max-width: 22vw;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.garage .dashboardNav nav button[aria-pressed="true"],
+.garage .adminSections select {
+	background: #ff8029;
+	color: #17100b;
+	border-color: #ff8029;
+	font-weight: 700;
+}
+.garage .adminSections select {
+	display: none;
+}
+.garage .dashboardNav {
+	align-items: flex-start;
+	flex-direction: column;
+}
+.garage .dashboardNav nav {
+	flex: auto;
+	width: 100%;
+}
+.garage .inventoryTools,
+.garage .newCategory {
+	display: grid;
+	gap: 12px;
+	align-items: end;
+	margin: 16px 0;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+}
+.garage .inventoryTools .lookup {
+	margin-top: 8px;
+	width: 100%;
+}
+.garage .inventoryTools input {
+	width: 100%;
+}
+.garage .inventoryTools select,
+.garage .inventoryTools button,
+.garage .newCategory input,
+.garage .newCategory button {
+	height: 46px;
+	margin-bottom: 0;
+	min-width: 0;
+}
+.garage .newCategory {
+	grid-template-columns: minmax(0, 1fr) auto;
+	max-width: 510px;
+}
+.garage .stockList {
+	grid-template-columns: 1fr;
+	gap: 10px;
+	margin-top: 12px;
+}
+.garage .stockList .tile {
+	display: grid;
+	grid-template-columns: 100px minmax(0, 1fr);
+	padding: 14px;
+	gap: 16px;
+	align-items: center;
+	background: #14171b;
+	border-radius: 12px;
+}
+.garage .stockList .photo {
+	border-radius: 9px;
+	overflow: hidden;
+}
+.garage .stockList .details {
+	padding: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 4px 18px;
+	align-items: center;
+}
+.garage .stockList .details > * {
+	grid-column: 1;
+	margin: 0;
+}
+.garage .stockList .details .row {
+	grid-column: 2;
+	grid-row: 1 / 6;
+	flex-direction: column;
+	align-items: end;
+	margin: 0;
+}
+.garage .stockList .details small {
+	letter-spacing: 0.05em;
+}
+.garage .stockList .details span {
+	font-size: 13px;
+	color: #c5dfd1;
+}
+.garage .ops .document {
+	font: inherit;
+	line-height: 1.8;
+}
+.garage .ops input {
+	color-scheme: dark;
+}
+.garage .ops form > button {
+	margin-top: 12px;
+}
+.garage .ops .filters > button {
+	margin-top: 0;
+}
+@media screen and (max-width: 1150px) {
+	.studio header {
+		justify-content: space-between;
+		gap: 8px;
+		padding: 12px 0;
+		margin-bottom: 12px;
+	}
+	.studio header nav[aria-label="Main menu"] {
+		order: 3;
+		width: 100%;
+		justify-content: center;
+		gap: clamp(10px, 4vw, 36px);
+	}
+	.studio .sessionActions a[title] {
+		max-width: 35vw;
+	}
+	.garage .dashboardNav:has(.adminSections) {
+		flex-direction: row;
+		align-items: center;
+	}
+	.garage .dashboardNav .adminSections {
+		width: auto;
+		flex: 0 1 240px;
+	}
+	.garage .adminSections button {
+		display: none;
+	}
+	.garage .adminSections select {
+		display: block;
+		margin: 0;
+	}
+	.garage .ops .metrics:has(> div:nth-child(6):last-child) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+@media screen and (max-width: 1100px) {
+	.garage .vehicleControls {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: start;
+		gap: 16px;
+	}
+	.garage .vehicleControls > :is(button, p) {
+		grid-column: 1 / -1;
+		justify-self: start;
+	}
+	.garage .vehicleControls section {
+		display: grid;
+		gap: 12px;
+		min-width: 0;
+	}
+	.garage .vehicleControls h3 {
+		font-size: 15px;
+	}
+	.garage .vehicleControls .choices {
+		gap: 6px;
+	}
+	.garage .vehicleControls .choices button {
+		padding: 9px;
+	}
+	.garage .configTitle {
+		margin: 16px 0;
+	}
+	.garage .steps {
+		display: flex;
+		flex-wrap: nowrap;
+		justify-content: space-between;
+		width: 100%;
+		gap: 4px;
+	}
+	.garage .steps span {
+		flex-wrap: nowrap;
+		gap: 6px;
+	}
+	.garage .steps span + span:before {
+		display: none;
+	}
+}
+@media screen and (max-width: 960px) {
+	.garage .buildGrid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .options {
+		max-height: none;
+	}
+	.garage .vehicleView .photo {
+		max-width: 620px;
+		align-self: center;
+	}
+	.garage .vehicleName,
+	.garage .carMeta {
+		padding: 14px;
+	}
+}
+@media screen and (max-width: 700px) {
+	.studio header strong {
+		font-size: 20px;
+	}
+	.studio .sessionActions :where(a[title]) span {
+		display: none;
+	}
+	.studio .sessionActions a[title] svg {
+		display: block;
+	}
+	.studio .sessionActions a[title] {
+		padding: 10px;
+	}
+	.studio .sessionActions {
+		gap: 4px;
+	}
+	.studio .sessionActions button {
+		padding: 10px;
+	}
+	.garage .dashboardNav .adminSections {
+		flex-basis: 100%;
+	}
+	.garage .dashboardNav .staffSections {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.garage .vehicleControls,
+	.garage .inventoryTools {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .vehicleControls section {
+		gap: 8px;
+	}
+	.garage .steps span {
+		flex-direction: column;
+		font-size: 12px;
+	}
+	.garage .steps b {
+		width: 24px;
+		height: 24px;
+	}
+	.garage .stockList .tile {
+		grid-template-columns: 66px minmax(0, 1fr);
+		align-items: start;
+		gap: 10px;
+		padding: 10px;
+	}
+	.garage .stockList .details {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .stockList .details .row {
+		grid-column: 1;
+		grid-row: auto;
+		flex-direction: row;
+		align-items: center;
+		margin-top: 8px;
+	}
+	.garage .stockList .details b {
+		font-size: 17px;
+	}
+	.garage .ops .metrics:has(> div:nth-child(6):last-child) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.garage .ops .filters {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .ops .metrics b {
+		font-size: 16px;
+	}
+	.garage .ops .record {
+		padding: 10px;
+	}
+	.garage .newCategory {
+		gap: 6px;
+	}
+	.garage .newCategory button {
+		padding: 8px;
+		font-size: 13px;
+	}
+	.garage .dashboardNav nav.staffSections button {
+		padding: 10px 5px;
+		min-height: 42px;
+	}
+	.garage .dashboardNav .staffSections button:first-child {
+		grid-column: 1 / -1;
+	}
+}
+.garage .categoryActions,
+.garage .moveTools,
+.garage .moveTools label {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.garage .categoryActions {
+	margin: 18px 0;
+}
+.garage .categoryActions .newCategory {
+	margin: 0;
+	flex: 1 1 340px;
+	min-width: 0;
+}
+.garage .categoryActions p {
+	width: 100%;
+	margin: 0;
+	font-size: 13px;
+}
+.garage .moveTools {
+	margin: 14px 0;
+	padding: 12px;
+	background: #181c21;
+	border: 1px solid var(--edge);
+	border-radius: 12px;
+	font-size: 14px;
+}
+.garage .moveTools label {
+	margin: 0;
+	cursor: pointer;
+}
+.garage .moveTools select {
+	margin: 0;
+	width: min(100%, 270px);
+	min-width: 0;
+}
+.garage .thumbnail {
+	position: relative;
+}
+.garage :is(.thumbnail, .moveTools) input[type="checkbox"] {
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	accent-color: #ff8029;
+	cursor: pointer;
+}
+.garage .thumbnail input {
+	position: absolute;
+	top: 4px;
+	left: 4px;
+	z-index: 1;
+	box-shadow: 0 0 0 2px #181c21;
+	border-radius: 3px;
+}
+.garage .stockList .tile:has(input:checked) {
+	border-color: var(--fire);
+	background: #211a16;
+}
+.garage .stockList .groupName {
+	color: #ff9a58;
+	font-size: 16px;
+	margin-top: 12px;
+}
+.garage .spinTools {
+	padding: 12px 16px;
+	text-align: center;
+	color: #c7cdd4;
+	font-size: 13px;
+}
+.garage .spinTools .choices {
+	justify-content: center;
+	gap: 5px;
+}
+.garage .spinTools .choices button {
+	padding: 9px;
+	font-size: 13px;
+}
+.garage .spinTools input[type="range"] {
+	width: 90%;
+	accent-color: var(--fire);
+	padding: 0;
+	margin: 12px auto;
+	display: block;
+}
+.garage .spinTools label {
+	margin: 12px auto;
+	max-width: 280px;
+}
+.garage .spinOverlay {
+	position: fixed;
+	inset: 0;
+	background: #0c0f13fa;
+	overflow: auto;
+	z-index: 20;
+	display: grid;
+	justify-items: center;
+	align-items: safe center;
+	padding: 54px 0 20px;
+}
+.garage .spinOverlay > div {
+	width: min(100vw, 113vh);
+}
+.garage .spinOverlay .photo {
+	margin: auto;
+}
+@media print {
+	.spinTools,
+	.spinOverlay {
+		display: none;
+	}
+}
+.garage .estimate .orderForCustomer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 12px;
+	grid-column: 1 / -1;
+	min-width: 0;
+	max-width: 100%;
+}
+.garage .estimate .orderForCustomer label {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+}
+.garage .estimate .orderForCustomer select {
+	min-width: 0;
+	max-width: 100%;
+}
+@media print {
+	.garage .estimate .orderForCustomer {
+		display: none;
+	}
+}

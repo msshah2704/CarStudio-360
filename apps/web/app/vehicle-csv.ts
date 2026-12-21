@@ -9,7 +9,7 @@ const details = Object.keys(fields.vehicle).filter(
 );
 const columns = ["company", "model", ...details, "code", "version"];
 const dangerous = /^[=+@-]/;
-function cell(value: string) {
+export function cell(value: string) {
 	const safe =
 		dangerous.test(value) || value.startsWith("'") ? `'${value}` : value;
 	return `"${safe.replaceAll('"', '""')}"`;
@@ -28,7 +28,7 @@ export function vehicleCsv(rows: Row[]) {
 	}
 	return `\ufeff${lines.join("\r\n")}\r\n`;
 }
-function parse(text: string) {
+export function parse(text: string) {
 	const rows: string[][] = [];
 	let row: string[] = [],
 		value = "",
