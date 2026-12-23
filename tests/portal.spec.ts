@@ -34,10 +34,12 @@ test("showroom, password-only portals and staff product view", async ({
 	await expect(
 		page.getByRole("heading", { name: "Vehicle Configurator" }),
 	).toBeVisible();
+	await page.getByRole("button", { name: "Dashboard menu" }).click();
 	await page.getByRole("button", { name: "Inventory", exact: true }).click();
 	await expect(page.getByText("Product inventory")).toBeVisible();
 	await expect(page.getByText("Edit product")).toHaveCount(0);
 	await expect(page.getByText("Edit price")).toHaveCount(0);
+	await page.getByRole("button", { name: "Dashboard menu" }).click();
 	await page.getByRole("button", { name: "Invite customer" }).click();
 	await expect(page.getByText("Generate customer code")).toBeVisible();
 	await expect(page.getByText("Create staff account")).toHaveCount(0);
@@ -83,7 +85,11 @@ test("main menu follows the session role across showroom and portal pages", asyn
 					? { available: false }
 					: path === "catalogue"
 						? { rows: [] }
-						: path === "studio"
+						: path === "studio" ||
+								path === "customers" ||
+								path === "public" ||
+								path === "reviews" ||
+								path === "invoices"
 							? []
 							: {};
 		await route.fulfill({ json: data });
@@ -91,13 +97,35 @@ test("main menu follows the session role across showroom and portal pages", asyn
 	const links = page
 		.getByRole("navigation", { name: "Main menu" })
 		.getByRole("link");
+	async function checkWidth() {
+		for (const width of [320, 375, 768, 1024, 1280, 1440, 360]) {
+			await page.setViewportSize({ width, height: 810 });
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBeLessThanOrEqual(width);
+		}
+	}
 	const menu = async (names: string[]) => {
+		await checkWidth();
 		await expect(links).toHaveText(names);
 		expect(
 			await page.evaluate(() => document.body.scrollWidth),
 		).toBeLessThanOrEqual(360);
 	};
-	const admin = ["Showroom", "Customer", "Staff", "Admin"];
+	const customer = ["Showroom", "About Us", "Contact Us", "Gallery", "Reviews"];
+	const admin = [...customer, "Customer", "Staff", "Admin"];
+	async function checkHome(target: string) {
+		await page.goto("/");
+		await expect(page.locator(".homeAccount a")).toHaveAttribute(
+			"href",
+			target,
+		);
+		await checkWidth();
+		await expect(page.locator(".homeAccount")).not.toContainText(
+			/Sign in|Sign up/i,
+		);
+	}
+	await checkHome("/admin");
 	await page.goto("/admin");
 	await menu(admin);
 	await links.filter({ hasText: "Staff" }).click();
@@ -107,17 +135,26 @@ test("main menu follows the session role across showroom and portal pages", asyn
 		page.getByRole("heading", { name: "Staff", exact: true }),
 	).toBeVisible();
 	role = "Inventory";
+	await checkHome("/staff");
 	await page.goto("/admin");
 	await expect(page).toHaveURL("/staff");
-	await menu(["Customer", "Showroom"]);
-	await links.filter({ hasText: "Customer" }).click();
-	await expect(page).toHaveURL("/customer");
-	await menu(["Customer", "Showroom"]);
+	await menu([...customer, "Staff"]);
+	await page.getByRole("button", { name: "Dashboard menu" }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Customers", exact: true })
+		.click();
+	await expect(page).toHaveURL("/staff?section=myCustomers");
+	await expect(
+		page.getByRole("heading", { name: "My customers" }),
+	).toBeVisible();
+	await page.goto("/customer");
+	await menu([...customer, "Staff"]);
 	await expect(page.getByRole("button", { name: "Inventory" })).toHaveCount(0);
 	role = "Customer";
+	await checkHome("/customer");
 	await page.goto("/staff");
 	await expect(page).toHaveURL("/customer");
-	const customer = ["Showroom", "About Us", "Contact Us", "Gallery"];
 	await menu(customer);
 	for (const title of customer) {
 		await links.filter({ hasText: title }).click();
@@ -128,11 +165,12 @@ test("main menu follows the session role across showroom and portal pages", asyn
 			}),
 		).toBeVisible();
 		await menu(customer);
+		if (title === "Gallery")
+			await expect(page.locator(".models .photo")).toHaveCount(6);
 	}
-	await expect(page.locator(".models .photo")).toHaveCount(6);
 });
 
-test("inventory has one active section and a compact tablet selector", async ({
+test("inventory has one active section and a responsive dashboard drawer", async ({
 	page,
 }) => {
 	await page.route("**/api/v1/**", async (route) => {
@@ -178,23 +216,31 @@ test("inventory has one active section and a compact tablet selector", async ({
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto("/admin?section=products");
 	await expect(
-		page.locator(".dashboardNav button[aria-pressed=true]"),
+		page.locator(".workspaceRail button[aria-pressed=true]"),
 	).toHaveText(["Inventory"]);
 	await expect(page.locator("body")).not.toContainText(/north studio/i);
 	for (const width of [932, 375, 320]) {
 		await page.setViewportSize({ width, height: 810 });
-		await expect(page.getByLabel("Dashboard section")).toHaveValue("products");
+		await expect(
+			page.getByRole("button", { name: "Dashboard menu" }),
+		).toHaveText("Inventory");
 		await expect(page.locator(".stockList .tile")).toContainText("Headlights");
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(width);
 	}
-	await page.getByLabel("Dashboard section").selectOption("staff");
+	await page.getByRole("button", { name: "Dashboard menu" }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: "Create staff account" })
+		.click();
 	await expect(
 		page.getByRole("heading", { name: "Create staff account" }).first(),
 	).toBeVisible();
 	await page.reload();
-	await expect(page.getByLabel("Dashboard section")).toHaveValue("staff");
+	await expect(page.getByRole("button", { name: "Dashboard menu" })).toHaveText(
+		"Create staff account",
+	);
 });
 
 test("admin moves selected inventory and can delete only an empty category", async ({
@@ -278,6 +324,13 @@ test("360 preview responds to upgrades, rotation and removal", async ({
 	await expect(canvas).toBeVisible();
 	const pixels = () =>
 		canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+	await expect(canvas).toHaveAttribute("data-view", "sheet");
+	await page.evaluate(
+		() =>
+			new Promise((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(resolve)),
+			),
+	);
 	const original = await pixels();
 	for (const name of [
 		"Apex alloy wheel",

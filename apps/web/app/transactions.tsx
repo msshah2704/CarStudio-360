@@ -1,3 +1,4 @@
+import { BillingChart } from "./billing-chart";
 import { estimates, paymentText, unbilled } from "./order-values";
 import { studioName, brandImage } from "./studio-name";
 import { api } from "./studio-api";
@@ -47,6 +48,53 @@ function Vehicle({ person }: { person?: Person }) {
 		</label>
 	);
 }
+function WorkerPicker({
+	w,
+	lead,
+	assistant,
+	workers,
+	onChange,
+}: {
+	w: Workspace;
+	lead: string;
+	assistant: string;
+	workers: string[];
+	onChange: (ids: string[]) => void;
+}) {
+	const candidates = w.people.filter(
+		(p) =>
+			p.kind === "staff" && p.active && p.id !== lead && p.id !== assistant,
+	);
+	return (
+		<fieldset className="workerPicker">
+			<legend>Workers ({workers.length})</legend>
+			<p>
+				Select everyone doing the work. This does not change the revenue split.
+			</p>
+			<div>
+				{candidates.map((p) => (
+					<label key={p.id}>
+						<input
+							type="checkbox"
+							checked={workers.includes(p.id)}
+							onChange={(event) =>
+								onChange(
+									event.target.checked
+										? [...workers, p.id]
+										: workers.filter((id) => id !== p.id),
+								)
+							}
+						/>
+						<span>
+							{p.name} · {p.profile.code}
+						</span>
+					</label>
+				))}
+				{!candidates.length && <p>No other active employees.</p>}
+			</div>
+		</fieldset>
+	);
+}
 function Create({
 	initial,
 	w,
@@ -63,7 +111,8 @@ function Create({
 		[ref, link] = useState(initial?.id ?? ""),
 		[gst, tax] = useState(false),
 		[lead, choose] = useState(""),
-		[assistant, assist] = useState("");
+		[assistant, assist] = useState(""),
+		[workers, setWorkers] = useState<string[]>([]);
 	const jobs = w.entries.filter(
 		(e) =>
 			e.kind === "job" &&
@@ -110,6 +159,7 @@ function Create({
 							person: a.id,
 							vehicle: v.vehicle,
 							lead,
+							workers,
 							assistant,
 							share: assistant ? Number(v.share) : 0,
 							service: v.service,
@@ -194,6 +244,7 @@ function Create({
 								value={lead}
 								onChange={(e) => {
 									choose(e.target.value);
+									setWorkers(workers.filter((id) => id !== e.target.value));
 									assist("");
 								}}
 							>
@@ -209,7 +260,10 @@ function Create({
 							Assisting employee
 							<select
 								value={assistant}
-								onChange={(e) => assist(e.target.value)}
+								onChange={(e) => {
+									assist(e.target.value);
+									setWorkers(workers.filter((id) => id !== e.target.value));
+								}}
 							>
 								<option value="">Individual work</option>
 								{employees
@@ -237,6 +291,15 @@ function Create({
 					</>
 				)}
 			</div>
+			{!billing && (
+				<WorkerPicker
+					w={w}
+					lead={lead}
+					assistant={assistant}
+					workers={workers}
+					onChange={setWorkers}
+				/>
+			)}
 			{billing && (
 				<>
 					<p>
@@ -349,7 +412,13 @@ function Receipt({ e, w, save }: { e: DocumentEntry } & Data) {
 					{e.snapshot?.name} {show ? "−" : "+"}
 				</button>
 				<b>{rupees(cents(e.total || "0"))}</b>
-				<span>
+				<span
+					className={
+						(e.kind === "invoice" ? !balance : settled)
+							? "status finished"
+							: "status"
+					}
+				>
 					{e.kind === "invoice"
 						? balance
 							? `${balance === totalBill(e.lines) ? "Unpaid" : "Partially paid"} · ${rupees(balance)} due`
@@ -454,6 +523,9 @@ function Receipt({ e, w, save }: { e: DocumentEntry } & Data) {
 	);
 }
 function Work({ w, save, e }: { e: Extract<Entry, { kind: "job" }> } & Data) {
+	const [team, setTeam] = useState<{ ids: string[]; revision: number } | null>(
+		null,
+	);
 	const done = w.entries.find(
 		(r) => r.kind === "complete" && r.reference === e.id,
 	);
@@ -487,6 +559,54 @@ function Work({ w, save, e }: { e: Extract<Entry, { kind: "job" }> } & Data) {
 					{e.assistant &&
 						" · Assisted by " + name(e.assistant) + " (" + e.share + "%)"}
 				</p>
+				<p>
+					<strong>{done ? "Worked by" : "Workers"}</strong> ·{" "}
+					{e.workers?.length
+						? e.workers.map((id) => name(id) ?? "Former employee").join(", ")
+						: "None assigned"}
+				</p>
+				{!done && !team && (
+					<button
+						type="button"
+						onClick={() =>
+							setTeam({ ids: e.workers ?? [], revision: e.teamRevision ?? 0 })
+						}
+					>
+						{e.workers?.length ? "Manage workers" : "Assign workers"}
+					</button>
+				)}
+				{!done && team && (
+					<div>
+						<WorkerPicker
+							w={w}
+							lead={e.lead}
+							assistant={e.assistant}
+							workers={team.ids}
+							onChange={(ids) => setTeam({ ...team, ids })}
+						/>
+						<div className="row">
+							<button
+								type="button"
+								onClick={async () => {
+									if (
+										await save({
+											kind: "workers",
+											job: e.id,
+											revision: team.revision,
+											workers: team.ids,
+										})
+									)
+										setTeam(null);
+								}}
+							>
+								Save workers
+							</button>
+							<button type="button" onClick={() => setTeam(null)}>
+								Cancel
+							</button>
+						</div>
+					</div>
+				)}
 			</div>
 			<div className="workPrice">
 				{bill?.kind === "invoice" ? (
@@ -682,7 +802,7 @@ export function Transactions({
 				</h3>
 			)}
 			{!entries.length && !open && (
-				<p>
+				<p className="emptyState">
 					{billing
 						? query
 							? "No matching invoices."
@@ -720,7 +840,9 @@ export function History({
 				{w.entries.map(
 					(e) =>
 						e.kind === "job" &&
-						(e.lead === a.id || e.assistant === a.id) && (
+						(e.lead === a.id ||
+							e.assistant === a.id ||
+							e.workers?.includes(a.id)) && (
 							<Work key={e.id} e={e} w={w} save={save} />
 						),
 				)}
@@ -739,7 +861,7 @@ export function History({
 		);
 		return (
 			<>
-				<label>
+				<label className="yearField">
 					Year
 					<input
 						type="number"
@@ -757,16 +879,7 @@ export function History({
 					Attributed billing ·{" "}
 					{rupees(totals.reduce((a, b) => a + b, BigInt(0)))}
 				</h3>
-				{months.map((m, i) => (
-					<div className="chart" key={m}>
-						{m}
-						<meter
-							value={Number(totals[i])}
-							max={Math.max(1, ...totals.map(Number))}
-						/>
-						{rupees(totals[i])}
-					</div>
-				))}
+				<BillingChart months={months} amounts={totals} />
 				{r.breakdown
 					.filter((b) => b.day.startsWith(year))
 					.map((b) => (

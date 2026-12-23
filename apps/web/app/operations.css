@@ -37,7 +37,7 @@
 .ops .filters {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr));
-	gap: 12px;
+	gap: var(--space-3);
 	align-items: end;
 }
 .ops .metrics {
@@ -67,6 +67,17 @@
 	color: #b6bcc5;
 	font-size: 14px;
 }
+.garage .ops .metrics b {
+	font-size: clamp(17px, 1.42vw, 23px);
+	letter-spacing: -0.02em;
+	overflow-wrap: anywhere;
+	color: #f4f6fa;
+}
+.garage .ops .workPrice,
+.garage .ops.visits article > :last-child,
+.garage .ops.visits summary b {
+	text-align: right;
+}
 .ops .metrics > div:first-child b,
 .ops .metrics > div:last-child b,
 .ops summary,
@@ -88,7 +99,7 @@
 	background: #0e1014;
 	color: #f7f7fa;
 	padding: 11px;
-	border-radius: 9px;
+	border-radius: var(--radius);
 	margin: 6px 0 0;
 	font-size: 14px;
 }
@@ -168,7 +179,7 @@
 }
 .ops .thumbs {
 	display: flex;
-	gap: 12px;
+	gap: var(--space-3);
 	flex-wrap: wrap;
 }
 .ops .thumbs button {
@@ -185,7 +196,7 @@
 	max-width: 160px;
 	height: 108px;
 	object-fit: cover;
-	border-radius: 8px;
+	border-radius: var(--radius);
 }
 .garage nav button[aria-pressed="true"],
 .ops .thumbs button[aria-pressed="true"] {
@@ -225,13 +236,6 @@
 .garage .contacts {
 	gap: 20px;
 	font-size: 14px;
-}
-.garage .dashboardNav nav {
-	flex: 1 1 800px;
-	justify-content: flex-start;
-}
-.garage .dashboardNav nav button {
-	padding: 9px 13px;
 }
 @media (max-width: 600px) {
 	.ops .chart {
@@ -299,14 +303,17 @@
 .ops.visits details[open] summary strong::before {
 	content: "▾ ";
 }
-.garage .ops.visits details summary b {
-	color: #ff9957;
-}
 .garage .ops.visits article {
 	width: 100%;
 	max-width: none;
 	margin: 0;
 	border-top: 1px solid #393c42;
+}
+.garage .ops p {
+	font-size: 14px;
+	line-height: 1.55;
+	margin: 6px 0;
+	color: #b6bfca;
 }
 .ops.visits article p,
 .ops.visits summary span {
@@ -316,17 +323,7 @@
 }
 
 /* Operations workspace */
-.garage .dashboardNav h1 {
-	font-size: clamp(23px, 2vw, 31px);
-	letter-spacing: -0.035em;
-	margin: 4px 0;
-}
-.garage .dashboardNav nav:is(.adminSections, .staffSections) {
-	gap: 4px;
-	flex-grow: 0;
-	flex-basis: auto;
-}
-.garage .dashboardNav nav button.quiet,
+
 .garage .ops .choices button {
 	padding: 9px 11px;
 	font-size: 13px;
@@ -337,12 +334,12 @@
 	color: #b9c0cb;
 	border: 1px solid transparent;
 }
-.garage .dashboardNav nav button.quiet:hover,
+
 .garage .ops .choices button:hover {
 	background: #242931;
 	color: white;
 }
-.garage .dashboardNav nav button.quiet[aria-pressed="true"],
+
 .garage .ops .choices button[aria-pressed="true"] {
 	color: #ffa365;
 	background: #34241c;
@@ -361,21 +358,6 @@
 	letter-spacing: -0.025em;
 	margin: 8px 0;
 }
-.garage .ops h3,
-.garage .ops strong,
-.garage .ops.visits details summary b {
-	font-size: 16px;
-	line-height: 1.4;
-	font-weight: 600;
-	letter-spacing: -0.015em;
-	margin: 6px 0;
-}
-.garage .ops p {
-	font-size: 14px;
-	line-height: 1.55;
-	margin: 6px 0;
-	color: #b6bfca;
-}
 .garage .ops small {
 	font-size: 12px;
 	font-weight: 500;
@@ -383,8 +365,8 @@
 }
 .garage .ops :is(button, input:not([type="checkbox"]), select) {
 	font-size: 14px;
-	border-radius: 8px;
-	min-height: 38px;
+	border-radius: var(--radius);
+	min-height: var(--control);
 	padding: 8px 12px;
 	margin-bottom: 0;
 }
@@ -397,15 +379,21 @@
 	border-radius: 10px;
 	padding: 14px;
 }
-.garage .ops .metrics b {
-	font-size: clamp(17px, 1.42vw, 23px);
-	letter-spacing: -0.02em;
-	overflow-wrap: anywhere;
-	color: #f4f6fa;
-}
 .garage .ops .metrics > div:first-child {
 	background: #2a211d;
 	border-color: #563a28;
+}
+.garage .ops h3,
+.garage .ops strong,
+.garage .ops.visits details summary b {
+	font-size: 16px;
+	line-height: 1.4;
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	margin: 6px 0;
+}
+.garage .ops.visits details summary b {
+	color: #ff9957;
 }
 .garage .ops .metrics > div:first-child b {
 	color: #ffa260;
@@ -419,7 +407,7 @@
 	margin-top: 0;
 	display: flex;
 	flex-wrap: wrap;
-	gap: 12px;
+	gap: var(--space-3);
 }
 .garage .ops .reportHead .filters {
 	display: flex;
@@ -442,15 +430,10 @@
 .garage .ops .workRow {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(215px, 30%);
-	gap: 12px 24px;
+	gap: var(--space-3) 24px;
 	align-items: center;
 	padding: 18px 20px;
 	overflow-wrap: anywhere;
-}
-.garage .ops .workPrice,
-.garage .ops.visits article > :last-child,
-.garage .ops.visits summary b {
-	text-align: right;
 }
 .garage .ops .workPrice strong,
 .garage .ops.visits article > :last-child strong {
@@ -513,15 +496,55 @@
 	.garage .ops.visits summary b {
 		text-align: left;
 	}
-	.garage .ops .reportHead .filters label {
-		flex: 1;
-		min-width: 128px;
-	}
 	.garage .ops .ledgerTools label {
 		flex-basis: 100%;
 		max-width: none;
 	}
+	.garage .ops .reportHead .filters label {
+		flex: 1;
+		min-width: 128px;
+	}
 	.garage .ops .workRow > form.filters {
 		justify-content: flex-start;
 	}
+}
+
+.garage .ops fieldset.workerPicker {
+	min-width: 0;
+	border: 1px solid #39414a;
+	border-radius: var(--radius);
+	margin: 14px 0;
+	padding: 12px;
+}
+.garage .ops fieldset.workerPicker legend {
+	padding: 0 6px;
+	font-weight: 700;
+}
+.garage .ops fieldset.workerPicker > div:first-of-type {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+	gap: 8px;
+	max-height: 240px;
+	overflow: auto;
+	margin-top: 10px;
+}
+.garage .ops fieldset.workerPicker label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px;
+	border: 1px solid #39414a;
+	border-radius: var(--radius);
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+.garage .ops fieldset.workerPicker label:has(:checked) {
+	border-color: #ff8029;
+	background: #ff802914;
+}
+.garage .ops fieldset.workerPicker input[type="checkbox"] {
+	flex: none;
+	height: 18px;
+	margin: 0;
+	accent-color: #ff8029;
 }

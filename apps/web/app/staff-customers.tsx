@@ -1,3 +1,4 @@
+import {Loading} from "./loading";
 import { useEffect, useState } from "react";
 import { priceOrders, paymentText } from "./order-values";
 import { api } from "./studio-api";
@@ -62,7 +63,7 @@ export function StaffCustomers() {
 				</button>
 			</div>
 		);
-	if (!rows) return <p role="status">Loading your customers…</p>;
+	if (!rows) return <Loading>Loading your customers…</Loading>;
 	const groups = new Map<string, Visit[]>();
 	for (const v of rows) {
 		if (

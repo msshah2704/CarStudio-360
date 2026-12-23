@@ -5,7 +5,7 @@ const people = JSON.parse(readFileSync(".env.seed", "utf8"));
 const headers = { origin: "http://localhost:3000", "x-studio": "1" };
 test("staff session, responsive layout and revocation", async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 760 });
-	await page.goto("/");
+	await page.goto("/staff/access");
 	const email = "sales@north.example";
 	await page.getByLabel("Work email").fill(email);
 	await page.getByLabel("Password").fill(people[email].password);
@@ -57,7 +57,7 @@ test("MFA, CSRF, replay and branch isolation", async ({ page }) => {
 	const options = { headers, data: { ...data, otp } };
 	expect((await request.post(path, options)).status()).toBe(201);
 	expect((await request.post(path, options)).status()).toBe(401);
-	await page.goto("/");
+	await page.goto("/staff/access");
 	await page.getByText("Open catalogue").click();
 	await page.getByText("Products", { exact: true }).click();
 	await page.getByText("Add record").click();
@@ -81,7 +81,7 @@ test("inventory fallback preserves catalogue and navigation", async ({
 	await page.route("**/api/v1/inventory*", (route) =>
 		route.fulfill({ status: 503, json: { code: "SERVICE_UNAVAILABLE" } }),
 	);
-	await page.goto("/");
+	await page.goto("/staff/access");
 	await page.getByText("Open catalogue").click();
 	await expect(
 		page.getByRole("alert").filter({ hasText: "Stock unknown" }),
@@ -115,12 +115,12 @@ test("guest catalogue is read-only and independent of staff APIs", async ({
 	await expect(page.getByText("Excluded")).toBeVisible();
 	await page.getByRole("button", { name: "Services", exact: true }).click();
 	await expect(page.getByText("₹4200", { exact: false })).toBeVisible();
-	expect(calls).toEqual([]);
+	expect(calls.filter((url) => !url.endsWith("/branding"))).toEqual([]);
 	expect(
 		(await page.context().cookies()).some((c) => c.name === "studio"),
 	).toBe(false);
 	await page.getByText("Exit demo").click();
 	await expect(
-		page.getByRole("link", { name: "Try demo as guest" }),
+		page.getByRole("link", { name: "Explore showroom" }),
 	).toBeVisible();
 });

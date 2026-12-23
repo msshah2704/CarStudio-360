@@ -24,6 +24,7 @@ type Props = {
 	images?: HTMLImageElement[];
 	wheelImage?: string;
 	lampImage?: string;
+	lightsOn?: boolean;
 	model: string;
 	body?: string;
 	colour: string;
@@ -417,6 +418,26 @@ function sheetUrl(model: string) {
 export function hasSheet(model: string) {
 	return Boolean(sheetUrl(model));
 }
+function placeGlow(
+	layer: HTMLSpanElement,
+	canvas: HTMLCanvasElement,
+	points: ReturnType<typeof drawParts>,
+) {
+	layer.dataset.active = String(Boolean(points?.length));
+	if (!points?.length) return;
+	const rect = canvas.getBoundingClientRect();
+	for (const [i, point] of points.entries()) {
+		layer.style.setProperty(
+			"--lamp" + i,
+			rect.left +
+				rect.width * point.x +
+				"px " +
+				(rect.top + rect.height * point.y) +
+				"px",
+		);
+	}
+	if (points.length === 1) layer.style.removeProperty("--lamp1");
+}
 export function Spin(p: Props) {
 	const wheel = usePart(p.wheelImage),
 		lamp = usePart(p.lampImage);
@@ -431,10 +452,34 @@ export function Spin(p: Props) {
 			img.onload = null;
 		};
 	}, [p.model]);
+	const ambient = useRef<HTMLSpanElement | null>(null);
+	const sources = useRef<ReturnType<typeof drawParts>>([]);
 	const ref = useRef<HTMLCanvasElement>(null),
 		start = useRef<number | null>(null);
+	// A native dialog sits above the document, so give each preview its own layer.
 	useEffect(() => {
-		const ctx = ref.current?.getContext("2d");
+		const canvas = ref.current;
+		if (!canvas || !sheet || p.images || !p.led) return;
+		const layer = document.createElement("span");
+		layer.className = "headlightAmbient";
+		layer.setAttribute("aria-hidden", "true");
+		(canvas.closest("dialog") ?? document.body).append(layer);
+		ambient.current = layer;
+		const update = () => placeGlow(layer, canvas, sources.current);
+		const observer = new ResizeObserver(update);
+		observer.observe(canvas);
+		window.addEventListener("scroll", update, true);
+		window.addEventListener("resize", update);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("scroll", update, true);
+			window.removeEventListener("resize", update);
+			layer.remove();
+			ambient.current = null;
+		};
+	}, [sheet, p.images, p.led]);
+	useEffect(() => {
+		const ctx = ref.current?.getContext("2d", { willReadFrequently: true });
 		if (ctx) {
 			ctx.setTransform(2, 0, 0, 2, 0, 0);
 			if (p.images) {
@@ -450,13 +495,16 @@ export function Spin(p: Props) {
 				}
 			} else if (sheet) {
 				studioFrame(ctx, sheet, p);
-				drawParts(
+				sources.current = drawParts(
 					ctx,
 					p.model,
 					Math.round((((p.angle % 360) + 360) % 360) / 22.5) % 16,
 					wheel,
 					lamp,
+					p.lightsOn,
 				);
+				if (ambient.current)
+					placeGlow(ambient.current, ctx.canvas, sources.current);
 			} else render(ctx, p);
 		}
 	}, [p, sheet, wheel, lamp]);

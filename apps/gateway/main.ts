@@ -8,6 +8,7 @@ import { principal } from "../../packages/contracts";
 import { command, type Row } from "../../packages/validation/catalogue";
 import { protect, listen, send, type Request } from "../../packages/runtime";
 import { Channel, type Reply, failure } from "./channel";
+const reviewChannel = new Channel("identity");
 const identity = new Channel("identity"),
 	catalogue = new Channel("catalogue"),
 	inventory = new Channel("inventory");
@@ -24,6 +25,14 @@ const identityRoutes = [
 	"GET operations",
 	"GET staff/customers",
 	"GET customer/invoices",
+	"GET customer/details",
+	"GET reviews",
+	"POST reviews",
+	"POST reviews/placement",
+	"GET reviews/home",
+	"GET reviews/public",
+	"POST reviews/public-media",
+	"POST reviews/media",
 	"GET staff/order-customers",
 	"POST staff/orders",
 	"POST operations",
@@ -75,7 +84,13 @@ class Gateway {
 		)
 			return send(res, 403, { message: "Forbidden" });
 		if (identityRoutes.includes(`${req.method} ${path}`))
-			return respond(await identity.call(req, path, until));
+			return respond(
+				await (path.startsWith("reviews") ? reviewChannel : identity).call(
+					req,
+					path,
+					until,
+				),
+			);
 		if (
 			![
 				"catalogue",
@@ -196,7 +211,18 @@ class Gateway {
 @Module({ controllers: [Gateway] })
 class App {}
 async function start() {
-	const app = await NestFactory.create(App, { logger: false });
+	const app = await NestFactory.create<
+		import("@nestjs/platform-express").NestExpressApplication
+	>(App, { logger: false, bodyParser: false });
+	app.useBodyParser("json", {
+		limit: "4mb",
+		inflate: false,
+		type: (req: import("node:http").IncomingMessage) =>
+			/^\/api\/(v1\/)?reviews$/.test(req.url ?? "") &&
+			req.method === "POST" &&
+			!!req.headers["content-type"]?.startsWith("application/json"),
+	});
+	app.useBodyParser("json", { limit: "100kb" });
 	protect(app, "gateway");
 	if (origin === "http://localhost:3000") {
 		const schema = SwaggerModule.createDocument(

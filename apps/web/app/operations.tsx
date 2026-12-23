@@ -1,3 +1,5 @@
+import { Loading } from "./loading";
+import { BillingChart } from "./billing-chart";
 import { useState, useEffect, type FormEvent } from "react";
 import { estimates, priceWorkspace } from "./order-values";
 import { api } from "./studio-api";
@@ -123,7 +125,7 @@ export function Operations({
 	}
 	return (
 		<div className="ops panel">
-			{busy && <p role="status">Loading records…</p>}
+			{busy && <Loading>Loading records…</Loading>}
 			{error && <p role="alert">{error}</p>}
 			{notice && <p role="status">{notice}</p>}
 			{w && (
@@ -308,85 +310,102 @@ function Directory({
 					Export CSV
 				</button>
 			</div>
-			<div className="filters">
-				{facets.map((k) => controls(k, names[k], choices[k] || []))}
-				{!staff && (
-					<>
-						{controls("payment", "Payment", ["Paid", "Outstanding"])}
-						{controls("category", "Purchase category", choices.category || [])}
-						<label>
-							Brand or model
+			<details
+				className="directoryFilters"
+				open={typeof window !== "undefined" && window.innerWidth >= 768}
+			>
+				<summary>Filters and sorting</summary>
+				<div className="filters">
+					{facets.map((k) => controls(k, names[k], choices[k] || []))}
+					{!staff && (
+						<>
+							{controls("payment", "Payment", ["Paid", "Outstanding"])}
+							{controls(
+								"category",
+								"Purchase category",
+								choices.category || [],
+							)}
+							<label>
+								Brand or model
+								<input
+									value={f("vehicle")}
+									onChange={(e) => update("vehicle", e.target.value)}
+								/>
+							</label>
+							<label>
+								Date field
+								<select
+									value={f("date")}
+									onChange={(e) => update("date", e.target.value)}
+								>
+									<option>Last visit</option>
+									<option>Registered</option>
+								</select>
+							</label>
+						</>
+					)}
+					{["start", "end"].map((k) => (
+						<label key={k}>
+							{staff ? "Joining " : ""}
+							{k === "start" ? "From" : "Through"}
 							<input
-								value={f("vehicle")}
-								onChange={(e) => update("vehicle", e.target.value)}
+								type="date"
+								value={f(k)}
+								onChange={(e) => update(k, e.target.value)}
 							/>
 						</label>
-						<label>
-							Date field
-							<select
-								value={f("date")}
-								onChange={(e) => update("date", e.target.value)}
-							>
-								<option>Last visit</option>
-								<option>Registered</option>
-							</select>
-						</label>
-					</>
-				)}
-				{["start", "end"].map((k) => (
-					<label key={k}>
-						{staff ? "Joining " : ""}
-						{k === "start" ? "From" : "Through"}
-						<input
-							type="date"
-							value={f(k)}
-							onChange={(e) => update(k, e.target.value)}
-						/>
+					))}
+					<label>
+						Sort by
+						<select
+							value={sort}
+							onChange={(e) => {
+								by(e.target.value as Col);
+								jump(0);
+							}}
+						>
+							{keys.map((k) => (
+								<option key={k} value={k}>
+									{names[k]}
+								</option>
+							))}
+						</select>
 					</label>
-				))}
-				<label>
-					Sort by
-					<select
-						value={sort}
-						onChange={(e) => {
-							by(e.target.value as Col);
+					<button
+						type="button"
+						className="quiet"
+						onClick={() => {
+							reverse(!desc);
 							jump(0);
 						}}
 					>
-						{keys.map((k) => (
-							<option key={k} value={k}>
-								{names[k]}
-							</option>
-						))}
-					</select>
-				</label>
-				<button
-					type="button"
-					className="quiet"
-					onClick={() => {
-						reverse(!desc);
-						jump(0);
-					}}
-				>
-					{desc ? "High → Low" : "Low → High"}
-				</button>
-				<button
-					type="button"
-					className="quiet"
-					onClick={() => {
-						filter({});
-						jump(0);
-						by(staff ? "name" : "bills");
-						reverse(!staff);
-					}}
-				>
-					Reset
-				</button>
-			</div>
+						{desc ? "High → Low" : "Low → High"}
+					</button>
+					<button
+						type="button"
+						className="quiet"
+						onClick={() => {
+							filter({});
+							jump(0);
+							by(staff ? "name" : "bills");
+							reverse(!staff);
+						}}
+					>
+						Reset
+					</button>
+				</div>
+			</details>
 			{failure && (
 				<p role="alert">Cannot refresh directory. Retry your search.</p>
 			)}
-			<div aria-busy={pending} className="scrollTable">
+
+			<section
+				aria-busy={pending}
+				className="scrollTable"
+				aria-label={staff ? "Employee directory" : "Customer directory"}
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: support keyboard scrolling in wide tables.
+				tabIndex={0}
+			>
 				<table>
 					<thead>
 						<tr>
@@ -440,7 +459,7 @@ function Directory({
 						</tr>
 					</tfoot>
 				</table>
-			</div>
+			</section>
 			{!count && <p>No matching records.</p>}
 			<div className="row">
 				<button
@@ -547,7 +566,7 @@ function Detail({
 			];
 	return (
 		<>
-			<div className="row">
+			<div className="row profileActions">
 				<button type="button" className="quiet" onClick={back}>
 					← {staff ? "Employees" : "Customers"}
 				</button>
@@ -954,16 +973,7 @@ function Overview({ w }: { w: Workspace }) {
 							No invoices in this period. Use Billing to record your first bill.
 						</p>
 					)}
-					{months.map((m, i) => (
-						<div className="chart" key={m}>
-							{m}
-							<meter
-								value={Number(amounts[i])}
-								max={Math.max(1, ...amounts.map(Number))}
-							/>
-							{rupees(amounts[i])}
-						</div>
-					))}
+					<BillingChart months={months} amounts={amounts} />
 				</div>
 				<div className="record">
 					<h3>Top customers · lifetime paid</h3>

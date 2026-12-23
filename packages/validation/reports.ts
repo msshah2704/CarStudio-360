@@ -26,7 +26,10 @@ export function summary(a: Person, w: Workspace) {
 	const jobs = entries.filter(
 		(e) =>
 			e.kind === "job" &&
-			(e.lead === a.id || e.assistant === a.id || e.person === a.id),
+			(e.lead === a.id ||
+				e.assistant === a.id ||
+				e.workers?.includes(a.id) ||
+				e.person === a.id),
 	);
 	const completed = jobs.filter((j) =>
 		entries.some((e) => e.kind === "complete" && e.reference === j.id),
@@ -68,7 +71,7 @@ export function summary(a: Person, w: Workspace) {
 						? "Regular"
 						: "Returning";
 	const revenue = jobs.flatMap((j) => {
-		if (j.kind !== "job") return [];
+		if (j.kind !== "job" || j.workers?.includes(a.id)) return [];
 		return entries.flatMap((i) => {
 			if (i.kind !== "invoice" || i.reference !== j.id) return [];
 			const { direct, assisted } = allocation(totalBill(i.lines), j.share);

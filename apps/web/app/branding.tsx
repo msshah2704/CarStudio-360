@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+import { Loading } from "./loading";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { api } from "./studio-api";
@@ -57,7 +59,10 @@ export function Wordmark({ preview }: { preview?: Brand }) {
 			}}
 		>
 			{b.logo && (
-				<img
+				<Image
+					width={46}
+					height={42}
+					unoptimized
 					src={logoUrl(b.logo)}
 					alt=""
 					style={{ width: 46, height: 42, objectFit: "contain", flexShrink: 0 }}
@@ -103,13 +108,18 @@ export function Branding() {
 			})
 			.catch(() => report("Unable to load branding. Reopen this section."));
 	}, []);
-	if (!draft) return <p role="status">{message || "Loading branding…"}</p>;
+	if (!draft)
+		return message ? (
+			<p role="alert">{message}</p>
+		) : (
+			<Loading>Loading branding…</Loading>
+		);
 	function update(change: Partial<Brand>) {
 		set((old) => old && { ...old, ...change });
 		report("");
 	}
 	return (
-		<section className="ops panel">
+		<section className="ops panel brandEditor">
 			<h2>Brand identity</h2>
 			<p>
 				Shown on your showroom, sign-in pages, dashboards and newly downloaded

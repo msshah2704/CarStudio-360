@@ -1,3 +1,4 @@
+import { Loading } from "./loading";
 import { useEffect, useState } from "react";
 import { api } from "./studio-api";
 import {
@@ -12,6 +13,7 @@ import { pdf } from "./document-pdf";
 
 type Bill = { id: string; document: Invoice; payments: Entry[] };
 export function CustomerInvoices() {
+	const [filter, select] = useState("All");
 	const [rows, set] = useState<Bill[]>(),
 		[error, fail] = useState(false);
 	useEffect(() => {
@@ -42,8 +44,8 @@ export function CustomerInvoices() {
 		BigInt(0),
 	);
 	return (
-		<details className="ops panel">
-			<summary style={{ cursor: "pointer" }}>
+		<section className="ops panel">
+			<h2>
 				<strong>My invoices {rows && "(" + rows.length + ")"}</strong>{" "}
 				{error
 					? " · Unable to refresh"
@@ -52,16 +54,39 @@ export function CustomerInvoices() {
 							? " · Outstanding " + rupees(due)
 							: " · Paid"
 						: null}
-			</summary>
+			</h2>
+			<label>
+				Payment status
+				<select value={filter} onChange={(e) => select(e.target.value)}>
+					{["All", "Paid", "Unpaid", "Partially paid", "Outstanding"].map(
+						(v) => (
+							<option key={v}>{v}</option>
+						),
+					)}
+				</select>
+			</label>
 			{error ? (
 				<p role="alert">Invoices unavailable. Reload to retry.</p>
 			) : !rows ? (
-				<p>Loading invoices…</p>
+				<Loading>Loading invoices…</Loading>
 			) : !rows.length ? (
 				<p>No invoices yet.</p>
 			) : (
 				rows.map(({ id, document: e, payments }) => {
-					const total = totalBill(e.lines);
+					const total = totalBill(e.lines),
+						received = paid(payments, id);
+					const status =
+						received >= total
+							? "Paid"
+							: received > BigInt(0)
+								? "Partially paid"
+								: "Unpaid";
+					if (
+						filter !== "All" &&
+						filter !== status &&
+						!(filter === "Outstanding" && received < total)
+					)
+						return null;
 					return (
 						<div key={id} className="record workRow">
 							<div>
@@ -78,6 +103,12 @@ export function CustomerInvoices() {
 								<strong>{rupees(total)}</strong>
 								<button
 									type="button"
+									onClick={() => pdf({ ...e, id, notes: "" }, payments, true)}
+								>
+									View PDF
+								</button>
+								<button
+									type="button"
 									onClick={() => pdf({ ...e, id, notes: "" }, payments)}
 								>
 									Download PDF
@@ -87,6 +118,6 @@ export function CustomerInvoices() {
 					);
 				})
 			)}
-		</details>
+		</section>
 	);
 }

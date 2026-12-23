@@ -1,0 +1,375 @@
+.reviewArea {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	padding-block: var(--space-4);
+	color: #f5f6f8;
+}
+.reviewArea nav,
+.reviewArea form,
+.reviewList,
+.reviewCard,
+.reviewCard label,
+.reviewArea details[open] {
+	display: grid;
+	gap: 14px;
+}
+.reviewArea nav {
+	display: flex;
+	flex-wrap: wrap;
+	margin-block: 20px;
+}
+.reviewArea nav button[aria-pressed="true"],
+.reviewArea button.ratingStar {
+	color: #ff9957;
+	border-color: #ff883d;
+	background: #291c14;
+}
+.reviewArea button.ratingStar {
+	font-size: 24px;
+	padding: 5px;
+	min-width: 40px;
+}
+.reviewCard,
+.accountDetails {
+	background: #16191e;
+	border: 1px solid #363b42;
+	border-radius: 14px;
+	padding: clamp(14px, 2vw, 24px);
+	min-width: 0;
+	align-content: start;
+}
+.reviewCard :is(p, h3),
+.accountDetails dd {
+	margin: 0;
+	white-space: pre-wrap;
+}
+.reviewCard h3 {
+	font-size: 20px;
+	line-height: 1.35;
+}
+.reviewCard strong,
+.accountDetails dt,
+.reviewCard summary {
+	color: #ff9957;
+}
+.reviewCard summary {
+	cursor: pointer;
+	padding-block: 10px;
+}
+.reviewCard p,
+.reviewCard small {
+	color: #c1c6ce;
+}
+.reviewFilters,
+.testimonialGrid,
+.accountDetails dl,
+.reviewMedia {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+	gap: 16px;
+	margin-bottom: 20px;
+}
+.reviewFilters {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.reviewArea :is(input, select, textarea, form, label, div, figure, video, img) {
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.reviewMedia figure {
+	margin: 0;
+}
+.reviewMedia :is(img, video) {
+	border-radius: 10px;
+	max-height: 420px;
+}
+.reviewArea :is(button, select, input, textarea) {
+	max-width: 100%;
+	white-space: normal;
+}
+.reviewCard button {
+	justify-self: start;
+	margin-block: 6px;
+}
+.reviewArea .ops:has(select):not(:has(.workRow)):not(:has(p))::after {
+	content: "No matching invoices.";
+	display: block;
+}
+
+/* Review entries share the available width with the filter bar. */
+.reviewArea .reviewCard {
+	width: 100%;
+	max-width: none;
+	margin: 0;
+	align-self: stretch;
+	box-sizing: border-box;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	padding: clamp(16px, 2vw, 26px);
+}
+.reviewDesk {
+	container-type: inline-size;
+	padding-block: 0;
+}
+.reviewDesk .reviewList {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+}
+.reviewBody,
+.reviewSide,
+.reviewPlacement {
+	display: grid;
+	align-content: start;
+	gap: 14px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.reviewMeta,
+.reviewRef,
+.reviewToolbar {
+	display: flex;
+	align-items: center;
+	gap: 10px 16px;
+	flex-wrap: wrap;
+	color: #bac2cd;
+	font-size: 14px;
+}
+.reviewToolbar {
+	margin: 0 0 16px;
+}
+.reviewToolbar b,
+.reviewRef b {
+	color: #f4f6fa;
+}
+.reviewToolbar button,
+.reviewMeta time {
+	margin-left: auto;
+}
+.reviewDesk .reviewFilters {
+	padding: 16px;
+	background: #13161a;
+	border: 1px solid #333840;
+	border-radius: 14px;
+	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.reviewDesk :is(.reviewFilters, .reviewPlacement, .reviewCard) label {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	font-size: 13px;
+	color: #ccd2dc;
+}
+.reviewDesk :is(.reviewFilters, .reviewPlacement) :is(input, select) {
+	width: 100%;
+	height: 42px;
+	min-height: 42px;
+	margin: 0;
+	padding: 8px 10px;
+	font-size: 14px;
+}
+.reviewScore {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	font-weight: 650;
+	color: #fff;
+	white-space: nowrap;
+}
+.reviewScore span {
+	color: #ff954e;
+	letter-spacing: 2px;
+	font-size: 20px;
+	line-height: 1.2;
+}
+.reviewState {
+	padding: 5px 10px;
+	font-weight: 600;
+	font-size: 12px;
+	line-height: 1.4;
+	background: #303641;
+	border-radius: 6px;
+	color: #dae2ef;
+}
+.reviewState[data-state="internal"] {
+	color: #ffc08b;
+	background: #39291f;
+}
+.reviewState[data-state="live"] {
+	color: #89e3bd;
+	background: #18362f;
+}
+.reviewArea .reviewBody .reviewQuote {
+	color: #fafafa;
+	font-size: 18px;
+	line-height: 1.5;
+	letter-spacing: normal;
+	max-width: 78ch;
+}
+.reviewJob {
+	border-top: 1px solid #32363e;
+	padding-top: 14px;
+	display: grid;
+	gap: 8px;
+}
+.reviewArea .reviewJob h3 {
+	font-size: 16px;
+	line-height: 1.5;
+	letter-spacing: normal;
+	font-weight: 600;
+	margin: 0;
+}
+.reviewRef {
+	font-size: 13px;
+	gap: 6px 16px;
+}
+.reviewSide {
+	border-top: 1px solid #363b42;
+	padding-top: 16px;
+	gap: 10px;
+}
+.reviewSide dl {
+	margin: 0;
+	display: grid;
+	gap: 8px;
+}
+.reviewSide dl div {
+	display: grid;
+	grid-template-columns: minmax(78px, 32%) 1fr;
+	gap: 8px;
+	line-height: 1.45;
+	font-size: 14px;
+}
+.reviewSide dt {
+	color: #afb8c6;
+}
+.reviewSide dd {
+	margin: 0;
+}
+.reviewSide details summary,
+.reviewSide p {
+	font-size: 13px;
+	padding: 0;
+}
+.reviewPlacement {
+	border-top: 1px solid #363b42;
+	padding-top: 12px;
+	gap: 6px;
+}
+.reviewArea .reviewMedia {
+	grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+	gap: 12px;
+	margin: 0;
+}
+.reviewMedia figure {
+	max-width: 340px;
+}
+.reviewMedia figure :is(img, video) {
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	object-fit: contain;
+	background: #0d0f12;
+}
+.reviewMedia figcaption {
+	margin-top: 6px;
+	font-size: 13px;
+	color: #c3cad3;
+}
+.reviewDesk .reviewCard form {
+	width: 100%;
+	max-width: 780px;
+	margin: 0;
+	padding: 0;
+	grid-template-columns: minmax(0, 1fr);
+}
+.reviewCard fieldset {
+	border: 0;
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.reviewArea .reviewCard .ratingStar {
+	width: clamp(34px, 10cqi, 46px);
+	min-width: 0;
+	height: 44px;
+	padding: 0;
+	flex: none;
+}
+.reviewUploads {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+}
+.reviewUploads input {
+	width: 100%;
+}
+@container (min-width: 420px) {
+	.reviewDesk .reviewFilters {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container (min-width: 650px) {
+	.reviewDesk .reviewFilters {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+@container (min-width: 820px) {
+	.reviewList .reviewCard:has(.reviewSide) {
+		grid-template-columns: minmax(0, 1fr) minmax(300px, 32%);
+		gap: 26px;
+	}
+	.reviewSide {
+		border-top: 0;
+		border-left: 1px solid #363b42;
+		padding: 0 0 0 24px;
+	}
+}
+@container (min-width: 1150px) {
+	.reviewDesk .reviewFilters {
+		grid-template-columns: 0.8fr repeat(5, minmax(0, 1fr));
+	}
+}
+@container (max-width: 480px) {
+	.reviewMeta time,
+	.reviewToolbar button {
+		margin-left: 0;
+	}
+	.reviewMeta {
+		gap: 8px;
+	}
+	.reviewMeta time {
+		width: 100%;
+	}
+}
+.reviewArea nav[aria-label="Customer account"] button[aria-pressed="false"],
+.reviewDesk button.filterToggle {
+	background: #1b1f24;
+	color: #d6dbe1;
+	border: 1px solid #383f47;
+	box-shadow: none;
+}
+.reviewArea nav[aria-label="Customer account"] button[aria-pressed="true"] {
+	background: #ff883d;
+	color: #180e06;
+}
+.reviewDesk .reviewToolbar b,
+.reviewDesk .reviewRef b {
+	font-size: 15px;
+	letter-spacing: normal;
+}
+.reviewDesk button.filterToggle {
+	display: none;
+}
+@container (max-width: 649px) {
+	.reviewDesk button.filterToggle {
+		display: block;
+		margin-bottom: 12px;
+	}
+	.reviewDesk .reviewFilters[data-open="false"] {
+		display: none;
+	}
+}

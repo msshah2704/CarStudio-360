@@ -1,3 +1,4 @@
+import {Loading} from "./loading";
 import { VehicleTransfer } from "./vehicle-transfer";
 import { type FormEvent, useCallback, useState, useEffect } from "react";
 import { Pencil, Plus, Search, ArrowLeft } from "lucide-react";
@@ -657,7 +658,7 @@ export function Inventory({ admin }: { admin: boolean }) {
 			)}
 			{error && <p role="alert">{error}</p>}
 			{notice && <p role="status">{notice}</p>}
-			{busy && <p>Loading inventory…</p>}
+			{busy && <Loading>Loading inventory…</Loading>}
 			<h3>
 				{names.get(category) || "All products"} · {items.length}
 			</h3>

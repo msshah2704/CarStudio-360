@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Loading } from "./loading";
+import { useEffect, useState, useRef } from "react";
 import {
 	ArrowLeft,
 	Check,
@@ -163,17 +164,18 @@ export function Configurator({
 							</button>
 						))}
 					</div>
-					{!visible.length && (
-						<p role="status">
-							{loading
-								? "Loading models…"
-								: error
+					{!visible.length &&
+						(loading ? (
+							<Loading>Loading models…</Loading>
+						) : (
+							<p className="emptyState" role={error ? "alert" : "status"}>
+								{error
 									? "Unable to load vehicles. Refresh to retry."
 									: models.length
 										? "No matching models."
 										: "No active vehicles in this studio."}
-						</p>
-					)}
+							</p>
+						))}
 				</>
 			) : (
 				<div className="buildGrid">
@@ -312,9 +314,14 @@ function Build({
 		[query, search] = useState(""),
 		[status, report] = useState("Loading upgrades…"),
 		[angle, rotate] = useState(43),
+		[lightsOn, setLightsOn] = useState(false),
 		[photo, showPhoto] = useState(false),
 		[film, setFilm] = useState("Rose violet"),
 		[zoom, enlarge] = useState(false);
+	const previewDialog = useRef<HTMLDialogElement>(null);
+	useEffect(() => {
+		if (zoom) previewDialog.current?.showModal();
+	}, [zoom]);
 	useEffect(() => {
 		if (demo) {
 			list(demoExtras.filter((x) => sampleFit(x.id, car.image)));
@@ -358,6 +365,7 @@ function Build({
 			images={photos}
 			wheelImage={wheel?.image}
 			lampImage={lamp?.image}
+			lightsOn={Boolean(lamp && lightsOn)}
 			model={car.model}
 			body={car.body}
 			colour={car.colour}
@@ -403,6 +411,19 @@ function Build({
 				>
 					Photo
 				</button>
+				{lamp && !photo && !photos && hasSheet(car.model) && (
+					<button
+						type="button"
+						aria-label="Headlights"
+						aria-pressed={lightsOn}
+						onClick={() => {
+							if (!lightsOn) rotate(0);
+							setLightsOn(!lightsOn);
+						}}
+					>
+						Lights {lightsOn ? "on" : "off"}
+					</button>
+				)}
 			</div>
 			{!photo && (
 				<>
@@ -455,6 +476,7 @@ function Build({
 				.includes(query.toLowerCase()),
 	);
 	function change(x: Extra, d: number) {
+		if (lamp?.id === x.id && d < 0 && counts[x.id] === 1) setLightsOn(false);
 		confirmOrder("");
 		showPhoto(false);
 		if (d > 0 && !counts[x.id]) {
@@ -507,20 +529,25 @@ function Build({
 					</span>
 				</div>
 				{zoom && (
-					<div className="spinOverlay">
+					<dialog
+						ref={previewDialog}
+						aria-label="Enlarged vehicle preview"
+						onClose={() => enlarge(false)}
+						className="spinOverlay"
+					>
 						<div>
 							<button
 								className="zoom"
 								type="button"
 								aria-label="Close preview"
-								onClick={() => enlarge(false)}
+								onClick={() => previewDialog.current?.close()}
 							>
 								<X />
 							</button>
 							{preview}
 							{controls}
 						</div>
-					</div>
+					</dialog>
 				)}
 			</div>
 			<div className="extras panel">

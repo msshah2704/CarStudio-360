@@ -1,0 +1,399 @@
+/* Workspaces inherit role-based content. Keep data and form widths independent. */
+.workspace {
+	display: grid;
+	grid-template-columns: 224px minmax(0, 1fr);
+	align-items: start;
+	gap: var(--gutter);
+}
+.workspace[data-compact="true"] {
+	grid-template-columns: 64px minmax(0, 1fr);
+}
+.workspaceBody {
+	min-width: 0;
+	container: content / inline-size;
+}
+.workspaceHeading:not(:empty) {
+	margin-bottom: var(--space-6);
+}
+.workspaceHeading h1 {
+	font-size: var(--title-size);
+	letter-spacing: -0.035em;
+	line-height: 1.2;
+	margin: var(--space-2) 0 0;
+}
+.workspaceHeading small {
+	font-size: 11px;
+	letter-spacing: 0.12em;
+}
+.workspaceRail {
+	position: sticky;
+	top: var(--space-4);
+	max-height: calc(100dvh - 32px);
+	overflow: auto;
+	scrollbar-width: thin;
+	padding: 4px 12px 12px 4px;
+	border-right: 1px solid var(--line);
+}
+.workspaceDrawer {
+	background: var(--surface);
+	color: var(--ink);
+	padding: var(--space-4);
+	width: min(300px, 90vw);
+	height: 100dvh;
+	max-height: none;
+	margin: 0;
+	box-shadow: var(--drawer-shadow);
+}
+.workspaceDrawer::backdrop {
+	background: #030507ba;
+}
+body:has(.workspaceDrawer[open]) {
+	overflow: hidden;
+}
+.studio .workspace nav {
+	display: grid;
+	gap: var(--space-4);
+}
+.railGroup {
+	display: grid;
+	gap: 2px;
+	border-top: 1px solid var(--line);
+	padding-top: var(--space-3);
+}
+.railGroup > span {
+	font: 650 10px / 1.5 system-ui;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: #959faf;
+	margin: 0 0 4px 12px;
+}
+.garage .railGroup button,
+.garage .workspace .railToggle {
+	width: 100%;
+	padding: 0 10px;
+	gap: 10px;
+	background: transparent;
+	justify-content: start;
+	color: var(--muted);
+	font: 550 14px / 1.25 system-ui;
+	min-height: 40px;
+	text-align: left;
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	margin: 0;
+}
+.workspace .railGroup svg {
+	flex-shrink: 0;
+}
+.garage .workspace .railToggle {
+	justify-content: space-between;
+	margin-bottom: var(--space-2);
+}
+.garage .railGroup button:hover,
+.garage .workspace .railToggle:hover {
+	background: var(--raised);
+	color: var(--ink);
+}
+.garage .railGroup button[aria-pressed="true"] {
+	color: #ffab72;
+	background: #32231a;
+	border-color: #633e26;
+}
+.garage .workspace .openDrawer {
+	display: none;
+}
+@media (min-width: 1200px) {
+	.workspace[data-compact="true"] .workspaceRail span {
+		display: none;
+	}
+	.workspace[data-compact="true"] .workspaceRail button {
+		justify-content: center;
+	}
+}
+@media (max-width: 1199px) {
+	.workspace,
+	.workspace[data-compact="true"] {
+		display: block;
+	}
+	.workspaceRail {
+		display: none;
+	}
+	.garage .workspace .openDrawer {
+		display: flex;
+		min-height: var(--control);
+		margin: 0 0 var(--space-4);
+		max-width: 100%;
+		width: fit-content;
+	}
+	.garage .railGroup button {
+		min-height: var(--control);
+	}
+}
+.garage .workspaceBody :is(.accountForm, .brandEditor) {
+	max-width: var(--form-max);
+	margin-inline: 0;
+}
+.garage .workspaceBody .editor {
+	margin-inline: 0;
+}
+.garage :is(.panel, .tile, .model, .record) {
+	border-radius: var(--panel-radius);
+}
+.garage .vehicleDirectory > .fields {
+	margin: var(--space-4) 0;
+}
+.garage .vehicleDirectory .products,
+.garage .models {
+	display: grid;
+	gap: var(--space-4);
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
+.garage .models {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+}
+.garage .vehicleDirectory .tile > .photo {
+	aspect-ratio: 3 / 2;
+	border-radius: 0;
+}
+.garage .model img.photo,
+.garage .vehicleView img.photo {
+	object-fit: contain;
+}
+.garage .vehicleDirectory .details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: var(--space-4);
+	flex: 1;
+}
+.garage .vehicleDirectory .details :is(h3, p) {
+	margin: 0;
+}
+.garage .vehicleDirectory .details button {
+	margin-top: auto;
+}
+.garage .vehicleTransfer {
+	display: grid;
+	gap: var(--space-3);
+	padding-bottom: var(--space-4);
+	margin-bottom: var(--space-4);
+}
+.garage .vehicleTransfer summary {
+	font-size: var(--body-size);
+	color: var(--muted);
+}
+.garage .stockList .thumbnail {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+.garage .stockList .thumbnail input {
+	flex: none;
+}
+.garage .stockList .thumbnail:has(input) .photo {
+	width: calc(100% - 28px);
+}
+.garage .stockList .tile:has(input[type="checkbox"]) {
+	grid-template-columns: 116px minmax(0, 1fr);
+}
+.garage .stockList .details p {
+	max-width: 80ch;
+}
+.garage .stockList .details .row {
+	font-variant-numeric: tabular-nums;
+}
+.garage .fields > .wide {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+.garage .ops .yearField {
+	max-width: 10rem;
+}
+.billingChart {
+	display: grid;
+	gap: var(--space-2);
+	margin: var(--space-4) 0;
+}
+.billingChart > div {
+	display: grid;
+	align-items: center;
+	grid-template-columns: auto minmax(0, 1fr) minmax(5ch, auto);
+	gap: var(--space-3);
+	font-variant-numeric: tabular-nums;
+}
+.billingChart span:nth-child(2) {
+	background: #303742;
+	height: 6px;
+	border-radius: 6px;
+}
+.garage .billingChart i {
+	display: block;
+	height: 100%;
+	background: var(--accent);
+	border: 0;
+	border-radius: 6px;
+	transform: none;
+	margin: 0;
+	box-shadow: none;
+}
+.garage .ops .emptyState,
+.garage [role="alert"],
+.garage p[role="status"]:not(:empty) {
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius);
+	background: var(--raised);
+	margin: var(--space-3) 0;
+}
+.garage [role="alert"] {
+	border-left: 3px solid #ff947e;
+	color: #ffb6a7;
+}
+.garage .directoryFilters summary {
+	display: list-item;
+	color: var(--muted);
+	padding: var(--space-2) 0;
+}
+.garage .directoryFilters {
+	margin: var(--space-3) 0;
+}
+@container content (max-width: 960px) {
+	.garage .buildGrid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.garage .vehicleControls {
+		grid-column: 1 / -1;
+	}
+	.garage .ops .metrics {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+@container content (max-width: 740px) {
+	.garage .buildGrid,
+	.garage .editGrid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .ops .metrics {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.garage .stockList .tile:has(input[type="checkbox"]) {
+		grid-template-columns: 84px minmax(0, 1fr);
+		gap: var(--space-3);
+		padding: var(--space-3);
+	}
+	.garage .stockList .details {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .stockList .details .row {
+		grid-column: 1;
+		grid-row: auto;
+		flex-wrap: wrap;
+		justify-content: start;
+	}
+	.garage .directoryFilters summary {
+		display: list-item;
+		padding: var(--space-3);
+		background: var(--raised);
+		border-radius: var(--radius);
+	}
+}
+@media (max-width: 480px) {
+	.garage .stockList .tile:has(input[type="checkbox"]) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .stockList .thumbnail:has(input) .photo {
+		width: 64px;
+	}
+	.garage .workspaceBody .fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media print {
+	.workspaceRail,
+	.garage .workspace .openDrawer {
+		display: none;
+	}
+	.workspace {
+		display: block;
+	}
+}
+.studio.garage:has(.workspace) {
+	max-width: var(--workspace-max);
+}
+.studio .workspace nav {
+	text-transform: none;
+}
+.garage .workspaceHeading h1 {
+	font-size: var(--title-size);
+	line-height: 1.2;
+	letter-spacing: -0.035em;
+	margin: var(--space-2) 0 0;
+}
+.garage .profileActions {
+	justify-content: flex-start;
+}
+.garage .profileActions button:last-child {
+	margin-left: auto;
+}
+.garage .inventoryTools .lookup {
+	height: var(--control);
+}
+.garage .inventoryTools .lookup input {
+	height: 100%;
+}
+.garage .studioContact:has(iframe) {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+	gap: var(--space-6);
+	align-items: center;
+}
+.studioContact iframe {
+	width: 100%;
+	height: 100%;
+	min-height: 340px;
+	border-radius: var(--panel-radius);
+}
+@media (max-width: 760px) {
+	.garage .studioContact:has(iframe) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.garage dialog.spinOverlay {
+	max-height: 100dvh;
+	max-width: 100%;
+	width: 100%;
+	height: 100dvh;
+	color: inherit;
+}
+.garage dialog.spinOverlay:not([open]) {
+	display: none;
+}
+body:has(.spinOverlay[open]) {
+	overflow: hidden;
+}
+.loadingState {
+	display: grid;
+	gap: var(--space-3);
+	padding: var(--space-4) 0;
+	font-size: var(--body-size);
+}
+.loadingState div {
+	height: 64px;
+	border-radius: var(--panel-radius);
+	background: linear-gradient(
+		110deg,
+		var(--surface),
+		var(--raised),
+		var(--surface)
+	);
+	background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.loadingState div {
+		animation: loadingSweep 1.5s linear infinite;
+	}
+}
+@keyframes loadingSweep {
+	to {
+		background-position: -200% 0;
+	}
+}

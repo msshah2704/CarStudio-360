@@ -115,6 +115,15 @@ const line = z.strictObject({
 	tax: amount,
 	warranty: short,
 });
+const workerIds = z
+	.array(person)
+	.refine((ids) => new Set(ids).size === ids.length);
+export const teamChange = z.strictObject({
+	kind: z.literal("workers"),
+	job: person,
+	revision: z.int().nonnegative(),
+	workers: workerIds,
+});
 const job = z.strictObject({
 	kind: z.literal("job"),
 	person,
@@ -122,6 +131,7 @@ const job = z.strictObject({
 	vehicle: title,
 	service: title,
 	lead: person,
+	workers: workerIds.optional(),
 	assistant: person.or(z.literal("")),
 	share: z.int().min(0).max(100),
 	notes: note,
@@ -221,6 +231,7 @@ export type Entry = (
 	  }
 ) & {
 	id: string;
+	teamRevision?: number;
 	total?: string;
 	estimate?: string;
 	draftLines?: z.infer<typeof line>[];

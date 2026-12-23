@@ -108,7 +108,7 @@ try {
 	await expect(page.locator("header strong img")).toBeVisible();
 	await expect(page).toHaveTitle(/Example Motors/);
 	await page
-		.getByText(/My invoices/)
+		.getByText(/Billing & invoices/)
 		.first()
 		.click();
 	await expect(page.locator(".workRow")).toContainText("Unpaid");
@@ -140,6 +140,7 @@ try {
 	await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 	await expect(page.locator(".workRow")).toContainText("details 43");
 	await download("Download PDF", "bill-long");
+	await page.goto("http://localhost:3000/showroom");
 	await page.locator(".model").first().click();
 	await page.getByRole("button", { name: "Add Apex alloy wheel" }).click();
 	await download("Download configuration PDF", "configuration-example");

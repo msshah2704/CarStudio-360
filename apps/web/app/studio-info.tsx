@@ -72,6 +72,30 @@ function rich(s: string) {
 		);
 	});
 }
+export const sampleContact = siteFields.parse({
+	type: "contact",
+	title: "Contact Us",
+	address: "Connaught Place, New Delhi, India",
+	mobile: "+12025550142",
+	whatsapp: "+12025550142",
+	email: "studio@example.com",
+	hours: "Monday – Saturday, 10 am – 7 pm",
+	holidays: "Sunday",
+});
+export function StudioMap({ location }: { location: string }) {
+	return (
+		<iframe
+			title="Studio location on Google Maps"
+			loading="lazy"
+			src={
+				"https://www.google.com/maps?q=" +
+				encodeURIComponent(location) +
+				"&output=embed"
+			}
+			referrerPolicy="no-referrer-when-downgrade"
+		/>
+	);
+}
 export function ContactLinks({ contact: d }: { contact?: Content }) {
 	if (!d) return null;
 	return (
@@ -104,7 +128,9 @@ export function StudioInfo({
 	preview?: boolean;
 }) {
 	const brand = useBrand();
-	const d = live.find((r) => r.id === page)?.data;
+	const d =
+		live.find((r) => r.id === page)?.data ??
+		(page === "contact" ? sampleContact : undefined);
 	const pictures = sorted(live);
 	const [category, choose] = useState("");
 	useEffect(() => {
@@ -216,37 +242,43 @@ export function StudioInfo({
 		((d?.coordinates || d?.address) &&
 			`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.coordinates || d.address)}`);
 	return (
-		<div className="panel story">
-			<small>{brand.name}</small>
-			<h1>{d?.title || "Contact Us"}</h1>
-			{d ? (
-				<>
-					<ContactLinks contact={d} />
-					<p>{d.address}</p>
+		<div className="panel story studioContact">
+			<div>
+				<small>{brand.name}</small>
+				<h1>{d?.title || "Contact Us"}</h1>
+				{d === sampleContact && <p>Sample contact details</p>}
+				{d ? (
+					<>
+						<ContactLinks contact={d} />
+						<p>{d.address}</p>
+						<p>
+							{d.hours} {d.holidays && ` · Closed ${d.holidays}`}
+						</p>
+						<div className="choices">
+							{map && (
+								<a className="cta" href={map}>
+									Google Maps ↗
+								</a>
+							)}
+							{(["instagram", "facebook", "youtube"] as const).map(
+								(k) =>
+									d[k] && (
+										<a key={k} href={d[k]}>
+											{fields.contact[k]} ↗
+										</a>
+									),
+							)}
+						</div>
+					</>
+				) : (
 					<p>
-						{d.hours} {d.holidays && ` · Closed ${d.holidays}`}
+						Contact your studio representative for current opening hours and
+						directions.
 					</p>
-					<div className="choices">
-						{map && (
-							<a className="cta" href={map}>
-								Google Maps ↗
-							</a>
-						)}
-						{(["instagram", "facebook", "youtube"] as const).map(
-							(k) =>
-								d[k] && (
-									<a key={k} href={d[k]}>
-										{fields.contact[k]} ↗
-									</a>
-								),
-						)}
-					</div>
-				</>
-			) : (
-				<p>
-					Contact your studio representative for current opening hours and
-					directions.
-				</p>
+				)}
+			</div>
+			{d && (d.coordinates || d.address) && (
+				<StudioMap location={d.coordinates || d.address} />
 			)}
 		</div>
 	);
@@ -454,6 +486,14 @@ export function SiteEditor() {
 								</p>
 							)}
 							<div className="fields">
+								{page === "contact" && (
+									<p className="wide">
+										Publish to update the homepage and Contact Us page. The map
+										uses coordinates first, then the showroom address. The
+										Google Maps link overrides directions. Sample details appear
+										until contact information is published.
+									</p>
+								)}
 								{Object.entries(fields[page]).map(([k, name]) => {
 									const val = String(current.draft[k as keyof Content] ?? "");
 									const long = [

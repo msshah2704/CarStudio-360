@@ -1,3 +1,4 @@
+import * as reviews from "./reviews";
 import {
 	invite,
 	createStaff,
@@ -245,6 +246,48 @@ class Api {
 		return authorized(req, "workspace.read", (c, u) =>
 			placeOrder(c, u, req.body),
 		);
+	}
+	@Get("customer/details") details(@Req() req: Submission) {
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return reviews.details(c, u);
+		});
+	}
+	@Get("reviews") reviewsList(@Req() req: Submission) {
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return reviews.list(c, u);
+		});
+	}
+	@Post("reviews") submitReview(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return reviews.change(c, u, req.body, false);
+		});
+	}
+	@Post("reviews/placement") moderate(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "accounts.manage", (c, u) =>
+			reviews.change(c, u, req.body, true),
+		);
+	}
+	@Get("reviews/home") testimonials() {
+		return transaction((c) => reviews.published(c, "home"));
+	}
+	@Get("reviews/public") publicReviews() {
+		return transaction((c) => reviews.published(c, "reviews"));
+	}
+	@Post("reviews/public-media") publicMedia(@Req() req: Submission) {
+		check(req);
+		return transaction((c) => reviews.attachments(c, req.body));
+	}
+	@Post("reviews/media") reviewMedia(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return reviews.attachments(c, req.body, u);
+		});
 	}
 	@Get("customer/invoices") invoices(@Req() req: Submission) {
 		return authorized(req, "workspace.read", async (c, u) => {
@@ -597,7 +640,18 @@ async function start() {
 		(!secure && origin !== "http://localhost:3000")
 	)
 		throw Error("Invalid API environment");
-	const app = await NestFactory.create(App, { logger: false });
+	const app = await NestFactory.create<
+		import("@nestjs/platform-express").NestExpressApplication
+	>(App, { logger: false, bodyParser: false });
+	app.useBodyParser("json", {
+		limit: "4mb",
+		inflate: false,
+		type: (req: import("node:http").IncomingMessage) =>
+			/^\/api\/(v1\/)?reviews$/.test(req.url ?? "") &&
+			req.method === "POST" &&
+			!!req.headers["content-type"]?.startsWith("application/json"),
+	});
+	app.useBodyParser("json", { limit: "100kb" });
 	protect(app, "identity", db);
 	await listen(app, "identity");
 }

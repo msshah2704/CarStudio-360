@@ -52,7 +52,7 @@ const mounts: Record<string, { x: number[][]; lights: number[]; y: number[] }> =
 				[249, 309],
 				[456, 507],
 			],
-			lights: [70, 140, 122, 89, 33, 132, 116, 75, 62],
+			lights: [66, 145, 126, 91, 28, 130, 115, 82, 67],
 			y: [84, 85, 84, 82, 82, 82, 83],
 		},
 		venue: {
@@ -195,6 +195,7 @@ export function drawParts(
 	frame: number,
 	wheel?: HTMLImageElement,
 	lamp?: HTMLImageElement,
+	lightsOn = false,
 ) {
 	const table = mounts[model.toLowerCase().replace(/[^a-z0-9]/g, "")];
 	if (!table) return;
@@ -239,41 +240,81 @@ export function drawParts(
 			ctx.restore();
 		}
 	}
-	if (lamp && f < 4) {
+	const sources: { x: number; y: number }[] = [];
+	if (lightsOn) {
+		ctx.fillStyle = "rgba(0,0,0,0.48)";
+		ctx.fillRect(0, 0, 210, 118);
+	}
+	if ((lamp || lightsOn) && f < 4) {
+		let lens: HTMLCanvasElement | undefined;
 		const lights = table.lights;
-		const box = lamp.src.endsWith("/upgrades.png")
-			? [0.05, 0.14, 0.39, 0.2]
-			: [0, 0, 1, 1];
-		for (const side of [-1, 1]) {
-			if (f !== 0 && side !== (frame < 8 ? 1 : -1)) continue;
-			ctx.save();
-			const x =
-				f === 0
-					? lights[side === 1 ? 1 : 0]
-					: lights[frame < 8 ? f + 1 : frame - 8];
-			ctx.translate(x, lights[8] - (f === 3 ? 2 : 0));
-			ctx.scale(side * (f === 3 ? 0.32 : 0.48), 0.48);
-			ctx.beginPath();
-			ctx.moveTo(-20, 5);
-			ctx.lineTo(-14, -4);
-			ctx.lineTo(20, -10);
-			ctx.lineTo(15, 6);
-			ctx.lineTo(-14, 9);
-			ctx.closePath();
-			ctx.clip();
-			ctx.drawImage(
+		if (lamp) {
+			const box = lamp.src.endsWith("/upgrades.png")
+				? [0.05, 0.14, 0.39, 0.2]
+				: [0, 0, 1, 1];
+			// Feather the product photo before blending so the factory trim stays visible.
+			lens = document.createElement("canvas");
+			lens.width = 96;
+			lens.height = 64;
+			const layer = lens.getContext("2d");
+			if (!layer) {
+				ctx.restore();
+				return;
+			}
+			layer.drawImage(
 				lamp,
 				box[0] * lamp.width,
 				box[1] * lamp.height,
 				box[2] * lamp.width,
 				box[3] * lamp.height,
-				-20,
-				-10,
-				40,
-				20,
+				0,
+				0,
+				96,
+				64,
 			);
+			layer.scale(48, 32);
+			const mask = layer.createRadialGradient(1, 1, 0, 1, 1, 1);
+			mask.addColorStop(0.45, "white");
+			mask.addColorStop(1, "transparent");
+			layer.globalCompositeOperation = "destination-in";
+			layer.fillStyle = mask;
+			layer.fillRect(0, 0, 2, 2);
+		}
+		ctx.globalCompositeOperation = "screen";
+		const creta = table === mounts.creta;
+		for (const side of [-1, 1]) {
+			if (f !== 0 && side !== (frame < 8 ? 1 : -1)) continue;
+			ctx.save();
+			const x =
+				f === 0
+					? lights[side === 1 ? 1 : 0] + (creta && frame === 15 ? -2 : 0)
+					: lights[frame < 8 ? f + 1 : frame - 8];
+			ctx.translate(x, lights[8] - (f === 3 ? 2 : 0));
+			const width = (creta ? 11 : 17) * (f === 3 ? 0.6 : 1);
+			ctx.scale(side, 1);
+			if (lens) ctx.drawImage(lens, -width / 2, -4, width, 8);
+			if (lightsOn) {
+				const origin = ctx.getTransform();
+				sources.push({
+					x: origin.e / ctx.canvas.width,
+					y: origin.f / ctx.canvas.height,
+				});
+				ctx.scale(width / 12, 1);
+				const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 16);
+				glow.addColorStop(0, "white");
+				glow.addColorStop(0.14, "#def6ff");
+				glow.addColorStop(0.32, "rgba(143,210,255,.62)");
+				glow.addColorStop(1, "rgba(95,167,255,0)");
+				ctx.fillStyle = glow;
+				ctx.fillRect(-16, -16, 32, 32);
+				ctx.fillStyle = "white";
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 4, 1.6, 0, 0, Math.PI * 2);
+				ctx.fill();
+			}
 			ctx.restore();
 		}
 	}
 	ctx.restore();
+	return sources;
 }

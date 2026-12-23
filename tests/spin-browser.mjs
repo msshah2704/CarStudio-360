@@ -59,7 +59,7 @@ try {
 		await page.route("**/api/v1/studio**", (r) =>
 			r.fulfill({ json: r.request().url().includes("?") ? extras : models }),
 		);
-		await page.goto(url + role);
+		await page.goto(url + (role === "customer" ? "showroom" : role));
 		const button = (name) => page.getByRole("button", { name, exact: true });
 		for (const { model } of models) {
 			await page.locator(".model").filter({ hasText: model }).click();
@@ -113,6 +113,45 @@ try {
 			]) {
 				await button("Add " + extras[index].name).click();
 				await page.waitForSelector("canvas[data-" + part + '="true"]');
+				if (part === "lamp" && model === "Creta") {
+					await button("Front").click();
+					const image = () => canvas.evaluate((c) => c.toDataURL());
+					const off = await image();
+					const toggle = button("Headlights");
+					await toggle.click();
+					await expect(toggle).toHaveAttribute("aria-pressed", "true");
+					await expect.poll(image).not.toBe(off);
+					await canvas.screenshot({ path: "/tmp/lights-" + role + ".png" });
+					const glow = page.locator("body > .headlightAmbient");
+					await expect(glow).toHaveCSS("opacity", "1");
+					await expect(glow).toHaveCSS("pointer-events", "none");
+					await expect(glow).toHaveCSS("background-image", /radial-gradient/);
+					const nav = page
+						.getByRole("navigation", { name: "Main menu" })
+						.getByRole("link")
+						.first();
+					if (await nav.isVisible()) await nav.click({ trial: true });
+					await button("Enlarge car").click();
+					const dialog = page.getByRole("dialog");
+					await expect(dialog.locator(".headlightAmbient")).toHaveCSS(
+						"opacity",
+						"1",
+					);
+					await dialog
+						.getByRole("button", { name: "Rear", exact: true })
+						.click();
+					await expect(dialog.locator(".headlightAmbient")).toHaveCSS(
+						"opacity",
+						"0",
+					);
+					await dialog
+						.getByRole("button", { name: "Front", exact: true })
+						.click();
+					await button("Close preview").click();
+					await toggle.click();
+					await expect(glow).toHaveCSS("opacity", "0");
+					await expect.poll(image).toBe(off);
+				}
 				const one = await frames();
 				await button("Add " + extras[index + 1].name).click();
 				const two = await frames();

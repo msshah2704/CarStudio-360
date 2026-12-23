@@ -314,7 +314,11 @@ it("requires prices, issues an unpaid invoice on completion and reuses an existi
 						},
 					],
 				};
-			if (sql.startsWith("select id,data from identity_service.record"))
+			if (
+				sql.includes(
+					"from identity_service.record r left join identity_service.current_team",
+				)
+			)
 				return { rows: entries.map((data) => ({ id: data.id, data })) };
 			if (sql.startsWith("insert into identity_service.record")) {
 				const row = { ...(args[6] as object), id: crypto.randomUUID() };
@@ -367,4 +371,65 @@ it("validates logo content, checks branding versions and audits the change", asy
 		version: 1,
 	});
 	expect(writes[1]).toEqual(["org", "branch", "admin", "branding.update"]);
+});
+
+it("assigns multiple active workers without sharing revenue or changing a completed team", async () => {
+	const { record } = await import("../apps/identity/operations");
+	const id = crypto.randomUUID(),
+		lead = crypto.randomUUID(),
+		workers = Array.from({ length: 3 }, () => crypto.randomUUID());
+	const actor = { id: lead, org: "org", branch: "branch", showroom: "Sample" };
+	const job = { id, kind: "job", lead, teamRevision: 0 };
+	const rows = [{ id, data: job as object }];
+	const writes: unknown[][] = [];
+	const db = {
+		async query(sql: string, args: unknown[]) {
+			if (sql.includes("union all select id,false"))
+				return {
+					rows: [lead, ...workers].map((id) => ({
+						id,
+						kind: "staff",
+						active: true,
+						name: "Example",
+					})),
+				};
+			if (
+				sql.includes(
+					"from identity_service.record r left join identity_service.current_team",
+				)
+			)
+				return { rows };
+			if (sql.startsWith("insert")) writes.push(args);
+			return { rows: [] };
+		},
+	} as unknown as Parameters<typeof record>[0];
+	const change = { kind: "workers", job: id, revision: 0, workers };
+	for (const invalid of [
+		[lead],
+		[workers[0], workers[0]],
+		[crypto.randomUUID()],
+	])
+		await expect(
+			record(db, actor, { ...change, workers: invalid }),
+		).rejects.toThrow();
+	await expect(record(db, actor, { ...change, revision: 1 })).rejects.toThrow();
+	expect(writes).toHaveLength(0);
+	await record(db, actor, change);
+	expect(writes[0]).toEqual(["org", "branch", id, 1, workers, lead]);
+	expect(writes[1][3]).toBe("job.workers." + id + ".1");
+	rows.push({
+		id: crypto.randomUUID(),
+		data: { kind: "complete", reference: id },
+	});
+	await expect(record(db, actor, change)).rejects.toThrow();
+	const worker = person(workers[0], "staff");
+	const stats = summary(worker, {
+		people: [worker],
+		entries: entries.map((e) => (e.kind === "job" ? { ...e, workers } : e)),
+	});
+	expect(stats).toMatchObject({
+		assigned: 1,
+		completed: 1,
+		revenue: BigInt(0),
+	});
 });

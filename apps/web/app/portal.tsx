@@ -1,4 +1,5 @@
 "use client";
+import { Loading } from "./loading";
 import { StaffCustomers } from "./staff-customers";
 import { Wordmark, Branding } from "./branding";
 import { studioName, useBrand, refreshBrand } from "./studio-name";
@@ -18,7 +19,9 @@ import "./portals.css";
 import "./garage.css";
 import "./operations.css";
 import "./responsive.css";
-import { CustomerInvoices } from "./customer-invoices";
+import "./workspace.css";
+import { Workspace } from "./workspace";
+import { CustomerAccount, Reviews } from "./reviews";
 import { Operations } from "./operations";
 
 const titles = {
@@ -29,11 +32,18 @@ const titles = {
 	about: "About Us",
 	contact: "Contact Us",
 	gallery: "Gallery",
+	reviews: "Reviews",
 };
 type Kind = keyof typeof titles;
-const publicMenu: Kind[] = ["showroom", "about", "contact", "gallery"];
-const adminMenu: Kind[] = ["showroom", "customer", "staff", "admin"];
-const staffMenu: Kind[] = ["staff", "showroom"];
+const publicMenu: Kind[] = [
+	"showroom",
+	"about",
+	"contact",
+	"gallery",
+	"reviews",
+];
+const adminMenu: Kind[] = [...publicMenu, "customer", "staff", "admin"];
+const staffMenu: Kind[] = [...publicMenu, "staff"];
 type User = {
 	canOrder?: boolean;
 	email: string;
@@ -92,7 +102,8 @@ export default function Portal({ kind }: { kind: Kind }) {
 		};
 	}, []);
 	const contact = live.find((r) => r.id === "contact")?.data;
-	const isAdmin = user?.permissions.includes("accounts.manage");
+	const isAdmin =
+		user?.role !== "Customer" && user?.permissions.includes("accounts.manage");
 	const publicPage = publicMenu.includes(kind);
 	const admin = isAdmin && !publicPage;
 	const [ready, loaded] = useState(false);
@@ -167,6 +178,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 			"jobs",
 			"website",
 			"branding",
+			"reviews",
 			"configure",
 			"staff",
 			"password",
@@ -177,8 +189,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 				? section && valid.includes(section)
 					? section
 					: initial
-				: kind === "staff" && section === "myCustomers"
-					? "myCustomers"
+				: kind === "staff" &&
+						(section === "myCustomers" || section === "reviews")
+					? section
 					: "configure";
 		setView(next);
 		if (next === "access") directory(await api("accounts"));
@@ -255,7 +268,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 			window.history.replaceState(
 				null,
 				"",
-				key === "myCustomers" ? "/staff?section=myCustomers" : "/staff",
+				["myCustomers", "reviews"].includes(key)
+					? "/staff?section=" + key
+					: "/staff",
 			);
 		if (admin && key !== "manage")
 			window.history.replaceState(null, "", `/${kind}?section=${key}`);
@@ -264,6 +279,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 	const actions = [
 		...(admin ? [["overview", "Overview"]] : []),
 		["configure", "Customize"],
+		["reviews", "Reviews & feedback"],
 		...(!admin && kind === "staff" ? [["myCustomers", "Customers"]] : []),
 		...(readable ? [["products", "Inventory"]] : []),
 		...(admin
@@ -324,7 +340,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 	return (
 		<div className={user || publicPage ? "studio garage" : "studio"}>
 			<header>
-				<Link href="/showroom">
+				<Link href="/">
 					<Wordmark />
 				</Link>
 				<nav aria-label="Main menu">
@@ -372,7 +388,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 							>
 								<LayoutDashboard size={18} />
 								<span>
-									{user.name} · {isAdmin ? "Admin" : user.role}
+									{customer
+										? "My account"
+										: user.name + " · " + (isAdmin ? "Admin" : user.role)}
 								</span>
 							</Link>
 							<button
@@ -402,15 +420,23 @@ export default function Portal({ kind }: { kind: Kind }) {
 				{publicPage && contact && <ContactLinks contact={contact} />}
 			</header>
 			{!ready ? (
-				<p role="status">Loading…</p>
+				<Loading>Loading…</Loading>
+			) : kind === "reviews" ? (
+				<>
+					<h1>Reviews</h1>
+					<Reviews mode="public" />
+				</>
 			) : kind === "showroom" ? (
 				<Configurator demo={!user} canOrder={user?.canOrder} />
 			) : kind === "about" || kind === "gallery" || kind === "contact" ? (
 				<StudioInfo page={kind} live={live} />
 			) : user && !admin && kind === "customer" ? (
 				<>
-					{customer && <CustomerInvoices />}
-					<Configurator canOrder={user.canOrder} />
+					{customer ? (
+						<CustomerAccount />
+					) : (
+						<Configurator canOrder={user.canOrder} />
+					)}
 				</>
 			) : !user ? (
 				<div className="entry">
@@ -535,74 +561,12 @@ export default function Portal({ kind }: { kind: Kind }) {
 					</form>
 				</div>
 			) : (
-				<>
-					<div className="bar dashboardNav">
-						{view !== "configure" && (
-							<div>
-								<small>
-									{studioName(user.showroom)} /{" "}
-									{customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF"}
-								</small>
-								<h1>
-									{view === "overview"
-										? "Dashboard"
-										: view === "employees"
-											? "Staff"
-											: view === "customers" || view === "myCustomers"
-												? "Customers"
-												: view === "branding"
-													? "Branding"
-													: view === "website"
-														? "Website content"
-														: view === "billing"
-															? "Billing"
-															: view === "jobs"
-																? "Work orders"
-																: view === "vehicles"
-																	? "Vehicle directory"
-																	: view === "staff"
-																		? "Create staff account"
-																		: view === "password"
-																			? admin
-																				? "Email and password"
-																				: "Change password"
-																			: view === "access"
-																				? "Account access"
-																				: customer
-																					? "Your collection"
-																					: "Product inventory"}
-								</h1>
-							</div>
-						)}
-						<nav
-							aria-label="Dashboard actions"
-							className={admin ? "adminSections" : "staffSections"}
-						>
-							{!customer &&
-								actions.map(([key, title]) => (
-									<button
-										key={key}
-										type="button"
-										className="quiet"
-										aria-pressed={key === view}
-										onClick={() => navigate(key)}
-									>
-										{title}
-									</button>
-								))}
-							{admin && (
-								<select
-									aria-label="Dashboard section"
-									value={view}
-									onChange={(e) => navigate(e.target.value)}
-								>
-									{actions.map(([key, title]) => (
-										<option key={key} value={key}>
-											{title}
-										</option>
-									))}
-								</select>
-							)}
+				<Workspace
+					view={view}
+					actions={customer ? [] : actions}
+					navigate={navigate}
+					extra={
+						<>
 							{admin && ownerOpen && (
 								<Link
 									href="/admin?create=1"
@@ -616,7 +580,49 @@ export default function Portal({ kind }: { kind: Kind }) {
 									Create account
 								</Link>
 							)}
-						</nav>
+						</>
+					}
+				>
+					<div className="workspaceHeading">
+						{view !== "configure" && (
+							<div>
+								<small>
+									{studioName(user.showroom)} /{" "}
+									{customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF"}
+								</small>
+								<h1>
+									{view === "reviews"
+										? "Reviews & feedback"
+										: view === "overview"
+											? "Dashboard"
+											: view === "employees"
+												? "Staff"
+												: view === "customers" || view === "myCustomers"
+													? "Customers"
+													: view === "branding"
+														? "Branding"
+														: view === "website"
+															? "Website content"
+															: view === "billing"
+																? "Billing"
+																: view === "jobs"
+																	? "Work orders"
+																	: view === "vehicles"
+																		? "Vehicle directory"
+																		: view === "staff"
+																			? "Create staff account"
+																			: view === "password"
+																				? admin
+																					? "Email and password"
+																					: "Change password"
+																				: view === "access"
+																					? "Account access"
+																					: customer
+																						? "Your collection"
+																						: "Product inventory"}
+								</h1>
+							</div>
+						)}
 					</div>
 					{error && (
 						<p role="alert">
@@ -624,7 +630,12 @@ export default function Portal({ kind }: { kind: Kind }) {
 						</p>
 					)}
 					{message && <p role="status">{message}</p>}
-					{view === "myCustomers" && kind === "staff" && !admin && !customer ? (
+					{view === "reviews" && !customer ? (
+						<Reviews mode={admin ? "admin" : "staff"} />
+					) : view === "myCustomers" &&
+						kind === "staff" &&
+						!admin &&
+						!customer ? (
 						<StaffCustomers />
 					) : admin && view === "branding" ? (
 						<Branding />
@@ -644,7 +655,6 @@ export default function Portal({ kind }: { kind: Kind }) {
 						<Vehicles />
 					) : view === "configure" ? (
 						<>
-							{customer && <CustomerInvoices />}
 							<Configurator canOrder={user.canOrder} />
 						</>
 					) : view === "staff" && admin ? (
@@ -998,7 +1008,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 					) : (
 						<Inventory key={revision} admin={Boolean(admin)} />
 					)}
-				</>
+				</Workspace>
 			)}
 			{contact && publicPage && (
 				<footer className="siteFoot">

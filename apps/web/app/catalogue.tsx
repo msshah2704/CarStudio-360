@@ -163,7 +163,7 @@ export default function Catalogue({
 					<ArrowLeft size={18} /> {demo ? "Exit demo" : "Staff portal"}
 				</Button>
 				{demo && (
-					<a href="/admin?create=1" style={{ color: "#cdff54" }}>
+					<a href="/admin?create=1" style={{ color: "var(--accent)" }}>
 						Create admin account ↗
 					</a>
 				)}

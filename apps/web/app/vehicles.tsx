@@ -5,14 +5,17 @@ import { api } from "./studio-api";
 import { Photo } from "./studio-photo";
 import { compress } from "./compress";
 
+export function label(d: Row["data"]) {
+	return vehicleDetails(d, true);
+}
 const unique = (list: string[]) =>
 	Array.from(new Set(list.filter(Boolean))).sort();
-export function label(d: Row["data"]) {
+function vehicleDetails(d: Row["data"], full = false) {
 	return [
-		`${d.make} ${d.model}`,
+		full && `${d.make} ${d.model}`,
 		d.year,
 		d.generation,
-		d.variant,
+		full && d.variant,
 		d.colour,
 		d.interior,
 		d.engine,
@@ -130,7 +133,7 @@ export function Vehicles() {
 		}
 	}
 	return (
-		<div className="editor panel">
+		<div className={mode ? "editor panel" : "vehicleDirectory"}>
 			{!mode && (
 				<VehicleTransfer
 					busy={busy}
@@ -204,9 +207,9 @@ export function Vehicles() {
 								<Photo image={r.data.image} name={r.data.name} />
 								<div className="details">
 									<h3>
-										{r.data.make} {r.data.model}
+										{r.data.make} {r.data.model} {r.data.variant}
 									</h3>
-									<p>{label(r.data)}</p>
+									<p>{vehicleDetails(r.data)}</p>
 									<button
 										className="quiet"
 										type="button"

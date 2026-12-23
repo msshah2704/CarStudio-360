@@ -1,8 +1,8 @@
 .studio.garage {
-	--fire: #ff731b;
+	--fire: var(--accent);
 	--edge: #36383d;
-	max-width: 1750px;
-	padding: 0 3vw 40px;
+	max-width: var(--public-max);
+	padding: 0 var(--gutter) var(--space-12);
 	background:
 		radial-gradient(ellipse at 65% 0%, #251b15 0%, transparent 40%), #090b0e;
 	min-height: 100svh;
@@ -57,20 +57,6 @@
 }
 .garage :focus-visible {
 	outline-color: var(--fire);
-}
-.garage .dashboardNav {
-	margin: 18px 0;
-	gap: 8px;
-}
-.garage .dashboardNav:has(nav:empty) {
-	display: none;
-}
-.garage .dashboardNav nav {
-	gap: 8px;
-	text-transform: none;
-}
-.garage .dashboardNav button {
-	font-size: 13px;
 }
 .garage h1 {
 	font-weight: 700;
@@ -156,7 +142,7 @@
 	border: 1px solid var(--edge);
 	padding: 0 14px;
 	color: #adb2ba;
-	border-radius: 10px;
+	border-radius: var(--radius);
 }
 .garage .lookup input {
 	background: transparent;
@@ -223,7 +209,7 @@
 	gap: 14px;
 }
 .garage .panel {
-	padding: 18px;
+	padding: var(--panel-padding);
 }
 .garage .vehicleControls h3 {
 	font-size: 17px;
@@ -325,7 +311,7 @@
 	grid-template-columns: 20% 1fr auto;
 	align-items: center;
 	gap: 10px;
-	border-radius: 10px;
+	border-radius: var(--radius);
 	border: 1px solid var(--edge);
 	padding: 9px;
 	margin-bottom: 8px;
@@ -353,7 +339,7 @@
 }
 .garage .add {
 	display: grid;
-	gap: 8px;
+	gap: var(--space-2);
 	text-align: right;
 	justify-items: end;
 }
@@ -424,7 +410,7 @@
 .garage .checks label {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: var(--space-2);
 	font-size: 13px;
 }
 .garage .checks input {
@@ -455,7 +441,7 @@
 		grid-column: 1 / -1;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 12px;
+		gap: var(--space-3);
 		align-items: center;
 	}
 	.garage .vehicleControls h3,
@@ -470,7 +456,7 @@
 		margin: 0 0 0 8px;
 	}
 	.garage .models {
-		gap: 12px;
+		gap: var(--space-3);
 	}
 }
 @media (max-width: 820px) {
@@ -522,13 +508,6 @@
 	.garage .configTitle {
 		margin-top: 12px;
 	}
-	.garage .dashboardNav nav {
-		gap: 6px;
-	}
-	.garage .dashboardNav button {
-		font-size: 12px;
-		padding: 9px;
-	}
 }
 @media print {
 	.studio.garage {
@@ -537,7 +516,6 @@
 		padding: 0;
 	}
 	.garage header,
-	.garage .dashboardNav,
 	.garage .steps,
 	.garage .vehicleControls,
 	.garage .extras,

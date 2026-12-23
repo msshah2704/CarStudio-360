@@ -1,7 +1,7 @@
 .studio {
-	max-width: 1660px;
+	max-width: var(--public-max);
 	margin: auto;
-	padding: 0 5vw 64px;
+	padding: 0 var(--gutter) var(--space-12);
 	overflow-wrap: anywhere;
 }
 .studio header,
@@ -12,7 +12,7 @@
 .studio .find {
 	display: flex;
 	align-items: center;
-	gap: 16px;
+	gap: var(--space-4);
 	flex-wrap: wrap;
 }
 .studio header,
@@ -37,7 +37,7 @@
 .studio .ticket,
 .studio [role="status"],
 .studio small {
-	color: #cdff54;
+	color: var(--accent);
 }
 .studio .hero,
 .studio .scene {
@@ -71,10 +71,10 @@
 	align-items: center;
 	justify-content: center;
 	gap: 10px;
-	border-radius: 10px;
+	border-radius: var(--radius);
 	font-size: 14px;
 	padding: 13px 18px;
-	background: #cdff54;
+	background: var(--accent);
 	color: #101410;
 	font-weight: 650;
 	margin: 0;
@@ -90,7 +90,7 @@
 }
 .studio button:hover,
 .studio .cta:hover {
-	background: #e4ffa5;
+	background: var(--accent-hover);
 	color: #111;
 }
 .studio .bar {
@@ -116,7 +116,7 @@
 	flex-direction: column;
 }
 .studio a.tile:hover {
-	border-color: #cdff54;
+	border-color: var(--accent);
 }
 .studio .photo {
 	width: 100%;
@@ -193,7 +193,7 @@
 }
 .studio .login .switch {
 	background: none;
-	color: #cdff54;
+	color: var(--accent);
 	margin: 0;
 }
 .studio [role="alert"],
@@ -215,7 +215,7 @@
 .studio select {
 	background: #1b1f22;
 	display: block;
-	border-radius: 9px;
+	border-radius: var(--radius);
 	padding: 15px;
 	margin-top: 8px;
 	font-size: 16px;
@@ -249,7 +249,7 @@
 		margin: 16px 0 0;
 	}
 	.studio .products {
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.studio .bar {
 		margin: 20px 0;
@@ -272,7 +272,7 @@
 		justify-content: center;
 	}
 	.studio .row {
-		gap: 8px;
+		gap: var(--space-2);
 	}
 }
 .studio a.tile > .row {

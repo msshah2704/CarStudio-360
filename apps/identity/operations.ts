@@ -8,6 +8,7 @@ import type { PoolClient } from "pg";
 import { directory } from "./accounts";
 import {
 	operation,
+	teamChange,
 	customerOrder,
 	eligibleOrderStaff,
 	siteAction,
@@ -41,7 +42,7 @@ async function lock(c: PoolClient, u: User) {
 		u.branch,
 	]);
 }
-async function publicScope(c: PoolClient) {
+export async function publicScope(c: PoolClient) {
 	const branch = await c.query(
 		"select m.org,m.branch from identity_service.local_owner_setup s join membership m on m.id=s.member order by m.id limit 1",
 	);
@@ -204,7 +205,8 @@ export async function workspace(c: PoolClient, u: User): Promise<Workspace> {
 	});
 	const entries = (
 		await c.query(
-			"select id,data from identity_service.record order by created,id",
+			`select r.id, r.data || case when r.kind='job' then jsonb_build_object('workers',coalesce(t.workers,'{}'::uuid[]),'teamRevision',coalesce(t.revision,0)) else '{}'::jsonb end as data
+from identity_service.record r left join identity_service.current_team t on t.org=r.org and t.branch=r.branch and t.job=r.id order by r.created,r.id`,
 		)
 	).rows.map((r) => ({ ...r.data, id: r.id }));
 	return { people, entries };
@@ -215,7 +217,7 @@ export async function record(
 	body: unknown,
 	orderLines?: string,
 ) {
-	const result = operation.safeParse(body);
+	const result = operation.or(teamChange).safeParse(body);
 	if (!result.success) throw new BadRequestException();
 	const d = result.data;
 	await lock(c, u);
@@ -224,6 +226,33 @@ export async function record(
 		const a = people.find((p) => p.id === id && p.kind === kind);
 		if (!a) throw new ForbiddenException();
 		return a;
+	}
+	function validateWorkers(workers: string[], lead: string, assistant: string) {
+		for (const worker of workers)
+			guard(
+				worker !== lead &&
+					worker !== assistant &&
+					account(worker, "staff").active,
+			);
+	}
+	async function assign(job: string, revision: number, workers: string[]) {
+		await c.query(
+			"insert into identity_service.job_team(org,branch,job,revision,workers,actor) values($1,$2,$3,$4,$5,$6)",
+			[u.org, u.branch, job, revision + 1, workers, u.id],
+		);
+		await audit(c, u, `job.workers.${job}.${revision + 1}`);
+	}
+	if (d.kind === "workers") {
+		const job = entries.find((e) => e.id === d.job);
+		if (job?.kind !== "job") throw new ForbiddenException();
+		if (
+			job.teamRevision !== d.revision ||
+			entries.some((e) => e.kind === "complete" && e.reference === job.id)
+		)
+			throw new ConflictException();
+		validateWorkers(d.workers, job.lead, job.assistant);
+		await assign(job.id, d.revision, d.workers);
+		return { ok: true, id: job.id };
 	}
 	const ref =
 		"reference" in d && d.reference
@@ -295,6 +324,8 @@ export async function record(
 		} else {
 			day = d.day;
 			if (d.kind === "job") {
+				validateWorkers(d.workers ?? [], d.lead, d.assistant);
+				data = { ...d, workers: undefined };
 				guard(
 					account(d.person, "customer").active &&
 						account(d.lead, "staff").active,
@@ -410,6 +441,8 @@ export async function record(
 				u.id,
 			],
 		);
+		if (d.kind === "job" && d.workers?.length)
+			await assign(row.rows[0].id, 0, d.workers);
 		await audit(c, u, `${kind}.record.${row.rows[0].id}`);
 		return { ok: true, id: row.rows[0].id };
 	} catch (e) {
@@ -479,20 +512,21 @@ export async function staffCustomers(c: PoolClient, u: User) {
 		`
  select j.person as customer, a.name, j.id, j.day::text as day,
  coalesce(j.data->>'orderLines',j.data->>'service') as service, j.data->>'vehicle' as vehicle,
- case when j.data->>'lead'=$3 then 'Lead' else 'Assistant' end as responsibility,
+ case when j.data->>'lead'=$3 then 'Lead' when j.data->>'assistant'=$3 then 'Assistant' else 'Worker' end as responsibility,
  done.id is not null as completed, i.day::text as "billDate",
  i.data->>'number' as number, i.data->>'total' as total,
  (select coalesce(sum((p.data->>'amount')::numeric),0)::text from identity_service.record p
  where p.org=j.org and p.branch=j.branch and p.kind='payment' and p.reference=i.id) as received,
  (select string_agg(l->>'name', ', ') from jsonb_array_elements(i.data->'lines') l) as items
  from identity_service.record j
+ left join identity_service.current_team t on t.org=j.org and t.branch=j.branch and t.job=j.id
  join identity_service.customer a on a.org=j.org and a.branch=j.branch and a.id=j.person
  left join identity_service.record i on i.org=j.org and i.branch=j.branch and i.kind='invoice'
  and i.reference=j.id and i.person=j.person
  left join identity_service.record done on done.org=j.org and done.branch=j.branch
  and done.kind='complete' and done.reference=j.id
  where j.org=$1 and j.branch=$2 and j.kind='job'
- and (j.data->>'lead'=$3 or j.data->>'assistant'=$3)
+ and (j.data->>'lead'=$3 or j.data->>'assistant'=$3 or $3::text=any(t.workers::text[]))
  order by j.day desc,j.created desc,j.id`,
 		[u.org, u.branch, u.id],
 	);

@@ -1,0 +1,56 @@
+:root {
+	color-scheme: dark;
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-6: 24px;
+	--space-8: 32px;
+	--space-12: 48px;
+	--gutter: clamp(var(--space-4), 3vw, var(--space-12));
+	--panel-padding: clamp(var(--space-4), 1.6vw, var(--space-6));
+	--workspace-max: 1840px;
+	--public-max: 1580px;
+	--form-max: 760px;
+	--control: 44px;
+	--radius: 8px;
+	--panel-radius: 12px;
+	--canvas: #090b0e;
+	--surface: #13161b;
+	--raised: #1b1f26;
+	--line: #303640;
+	--ink: #f5f6f8;
+	--muted: #b4bdc9;
+	--accent: #ff802e;
+	--accent-hover: #ffa564;
+	--body-size: 14px;
+	--title-size: clamp(24px, 2.2vw, 32px);
+	--drawer-shadow: 12px 0 40px #0006;
+	--ease: 150ms ease-out;
+}
+:where(button, a, select, input, textarea, summary) {
+	transition:
+		background-color var(--ease),
+		color var(--ease),
+		border-color var(--ease);
+}
+:where(button, a, select, input, textarea, summary):focus-visible {
+	outline: 2px solid var(--accent-hover);
+	outline-offset: 2px;
+}
+:where(input, select, textarea, button, fieldset) {
+	min-width: 0;
+	max-width: 100%;
+}
+:where(button, select, summary):enabled,
+summary {
+	cursor: pointer;
+}
+button:disabled {
+	cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--ease: 0s;
+	}
+}
