@@ -273,6 +273,8 @@ export function eligibleOrderStaff(role: string) {
 	return ["Inventory", "Sales", "Manager"].includes(role);
 }
 export const customerOrder = z.strictObject({
+	request: z.uuid().optional(),
+	partner: z.uuid().optional(),
 	person,
 	vehicle: title,
 	items: z

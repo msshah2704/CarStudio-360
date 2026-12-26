@@ -1,0 +1,233 @@
+.garage .showOps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	min-width: 0;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	text-align: left;
+	font-size: 14px;
+	line-height: 1.55;
+	align-content: start;
+}
+.garage .showOps .opsLine {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+.garage .showOps .opsGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+	gap: 12px;
+}
+.garage .showOps .opsCard {
+	display: grid;
+	gap: 10px;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	background: #16191e;
+	border: 1px solid #353b43;
+	border-radius: 14px;
+	padding: clamp(12px, 1.4vw, 22px);
+	margin: 0;
+	width: 100%;
+	max-width: none;
+}
+.garage .showOps h3 {
+	font-size: 19px;
+	margin: 0;
+	letter-spacing: -0.03em;
+	color: #fff;
+}
+.garage .showOps p,
+.garage .showOps small {
+	font: inherit;
+	margin: 0;
+	color: #c4cbd3;
+	letter-spacing: normal;
+}
+.garage .showOps label {
+	display: grid;
+	gap: 5px;
+	font-size: 13px;
+	color: #dbe1e7;
+	min-width: 0;
+	max-width: 100%;
+}
+.garage .showOps :is(input, select, textarea, button) {
+	font: inherit;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 41px;
+	padding: 9px 12px;
+	border: 1px solid #444b55;
+	background: #20252b;
+	color: white;
+	border-radius: 9px;
+	margin: 0;
+}
+.garage .showOps label:has(input[type="checkbox"]) {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+}
+.garage .showOps input[type="checkbox"] {
+	width: 18px;
+	height: 18px;
+	min-height: 0;
+	accent-color: #ff8029;
+}
+.garage .showOps button {
+	font-weight: 650;
+	cursor: pointer;
+	justify-self: start;
+	white-space: normal;
+	width: auto;
+}
+.garage .showOps button:is([aria-pressed="true"], [type="submit"]) {
+	background: #ff8029;
+	color: #130c08;
+	border-color: #ff8029;
+}
+.garage .showOps button:disabled {
+	opacity: 0.58;
+	cursor: default;
+}
+.garage .showOps a,
+.garage .showOps summary,
+.garage .noticeBell summary {
+	cursor: pointer;
+	color: #ffa569;
+	font-weight: 650;
+	padding: 8px 0;
+}
+.garage .showOps .opsTable {
+	overflow: auto;
+	max-width: 100%;
+}
+.garage .showOps table {
+	width: 100%;
+	text-align: left;
+	font-size: 14px;
+}
+.garage .showOps :is(td, th) {
+	padding: 12px;
+	min-width: 122px;
+	border-bottom: 1px solid #333a44;
+}
+.garage .showOps th {
+	color: #b7bec9;
+	background: #191e24;
+}
+.garage .noticeBell {
+	position: relative;
+}
+.garage .noticeBell > summary {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 36px;
+	min-height: 42px;
+	justify-content: center;
+}
+.garage .noticeBell > .showOps {
+	position: absolute;
+	right: 0;
+	top: 100%;
+	z-index: 60;
+	width: 390px;
+	max-width: 92vw;
+	max-height: 65dvh;
+	overflow: auto;
+	padding: 16px;
+	background: #101316;
+	border-radius: 14px;
+	border: 1px solid #39414c;
+	box-shadow: 0 16px 48px #0009;
+}
+@media (max-width: 900px) {
+	.garage .noticeBell > .showOps {
+		position: fixed;
+		inset: 16% 4vw auto;
+		width: auto;
+	}
+}
+@media (max-width: 560px) {
+	.garage .showOps .opsLine > label:not(:has(input[type="checkbox"])) {
+		width: 100%;
+	}
+}
+
+/* Keep the customer and primary action stable while optional details expand. */
+@media screen {
+	.garage .estimate .orderForCustomer {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		width: 100%;
+		flex: 1 0 100%;
+		border-top: 1px solid #353b43;
+		padding-top: 16px;
+		gap: 14px;
+		container-type: inline-size;
+	}
+	.orderForCustomer .orderMain,
+	.orderForCustomer .partnerFields > .showOps {
+		display: flex;
+		align-items: end;
+		flex-wrap: wrap;
+		gap: 12px 20px;
+	}
+	.orderForCustomer .orderMain > label,
+	.orderForCustomer .partnerFields > .showOps > label {
+		flex: 1 1 210px;
+		font-size: 14px;
+	}
+	.garage .estimate .orderForCustomer :is(select, input[type="search"]) {
+		width: 100%;
+		height: 44px;
+		margin: 0;
+		font-size: 14px;
+	}
+	.garage .estimate .orderMain > .showOps label {
+		display: flex;
+		min-height: 44px;
+		align-items: center;
+		cursor: pointer;
+		font-size: 14px;
+	}
+	.orderForCustomer .orderMain > button,
+	.orderForCustomer .partnerFields > .showOps > button {
+		min-height: 44px;
+		margin: 0;
+	}
+	.orderForCustomer .partnerFields > .showOps > :is(form, p, div) {
+		flex-basis: 100%;
+	}
+	.garage .estimate .orderForCustomer details.showOps {
+		display: block;
+		border-top: 1px solid #353b43;
+		padding-top: 8px;
+	}
+	.orderForCustomer summary {
+		cursor: pointer;
+		color: #ffa35e;
+		font-weight: 650;
+		padding: 10px 0;
+	}
+	.orderForCustomer details .opsLine p {
+		flex-basis: 100%;
+	}
+	@container (max-width: 650px) {
+		.orderForCustomer .orderMain,
+		.orderForCustomer .partnerFields > .showOps {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: 8px;
+		}
+		.garage .estimate .orderForCustomer button {
+			width: 100%;
+		}
+	}
+}

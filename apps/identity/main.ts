@@ -1,3 +1,5 @@
+import { showroom } from "./showroom";
+import { enabled, drain } from "./alerts";
 import * as reviews from "./reviews";
 import {
 	invite,
@@ -317,6 +319,21 @@ class Api {
 			return staffCustomers(c, u);
 		});
 	}
+	@Get("showroom/:section") showroomRead(
+		@Req() req: Submission & { params: { section: string } },
+	) {
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return showroom(c, u, req.params.section);
+		});
+	}
+	@Post("showroom") showroomWrite(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return showroom(c, u, "write", req.body);
+		});
+	}
 	@Get("operations") operations(@Req() req: Submission) {
 		return authorized(req, "accounts.manage", workspace);
 	}
@@ -564,6 +581,7 @@ class Api {
 			showroom: u.showroom,
 			permissions: u.permissions,
 			canOrder: await orderAccess(c, u),
+			features: (process.env.SHOWROOM_FEATURES ?? "").split(","),
 		}));
 	}
 	@Get("team")
@@ -654,5 +672,19 @@ async function start() {
 	app.useBodyParser("json", { limit: "100kb" });
 	protect(app, "identity", db);
 	await listen(app, "identity");
+	if (enabled("notifications")) {
+		let active = false;
+		setInterval(async () => {
+			if (active) return;
+			active = true;
+			try {
+				await transaction(drain);
+			} catch {
+				console.warn("Notification fanout delayed");
+			} finally {
+				active = false;
+			}
+		}, 3000).unref();
+	}
 }
 start();

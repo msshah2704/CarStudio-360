@@ -1,0 +1,505 @@
+/* Use the space left by the navigation rail, including its collapsed state. */
+@media screen {
+	.garage .workspaceBody :is(.showOps, .ops) {
+		font-variant-numeric: tabular-nums;
+	}
+	.garage
+		.workspaceBody
+		:is(.opsCard, .record, .directoryFilters, .invoiceQueue) {
+		background: #15181d;
+		border: 1px solid #30353d;
+		border-radius: 12px;
+		padding: clamp(14px, 2cqi, 22px);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.garage
+		.workspaceBody
+		.ops.panel[data-workspace]:is(
+			[data-workspace="customers"],
+			[data-workspace="jobs"],
+			[data-workspace="billing"]
+		) {
+		padding: 0;
+		border: 0;
+		background: none;
+		box-shadow: none;
+	}
+	.garage .workspaceBody .ops :is(.directoryFilters, .invoiceQueue) {
+		margin: 12px 0;
+		padding: 13px 16px;
+	}
+	.garage .workspaceBody .ops .ledgerTools {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto auto;
+		align-items: end;
+		margin: 0 0 18px;
+	}
+	.garage .workspaceBody .ops .ledgerTools label {
+		max-width: none;
+	}
+	.garage .workspaceBody .ops .ledgerTools :is(button, input, select) {
+		height: 44px;
+		margin-bottom: 0;
+	}
+	.garage .workspaceBody .ops .workInfo :is(h3, p) {
+		margin: 6px 0;
+	}
+	.garage .workspaceBody .ops .workInfo > button,
+	.garage .workspaceBody .ops .workPrice button {
+		margin-top: 8px;
+	}
+	.garage .ops .workRow .finishJob {
+		grid-column: 1 / -1;
+		border-top: 1px solid #343941;
+		padding-top: 12px;
+		margin: 0;
+	}
+	.garage .ops .finishJob summary,
+	.garage .ops .invoiceQueue summary {
+		font-weight: 600;
+		min-height: 24px;
+	}
+	.garage .ops .finishJob form.filters {
+		margin: 14px 0 0;
+		align-items: end;
+	}
+	.garage .ops .finishJob form span {
+		align-self: center;
+		color: #bdc4ce;
+		font-size: 13px;
+	}
+	.garage .ops .invoiceSummary.row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto auto;
+		align-items: center;
+		gap: 16px;
+		margin: 0;
+	}
+	.garage .ops .invoiceSummary > button:first-child {
+		display: grid;
+		text-align: left;
+		justify-content: start;
+		background: none;
+		border: 0;
+		gap: 5px;
+		padding: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.garage .ops .invoiceSummary .invoiceNumber {
+		font-size: 13px;
+		font-weight: 450;
+		color: #b6c1cf;
+	}
+	.garage .ops .invoiceSummary b {
+		font-size: 19px;
+	}
+	.garage .ops .directoryBar,
+	.garage .showOps :is(.quoteHeader, .quoteSearch, .quoteItems p) {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.garage .ops .directoryBar h3 {
+		margin: 0;
+	}
+	.garage .ops[data-workspace="customers"] .metrics {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		margin-top: 10px;
+	}
+	.garage .ops[data-workspace="customers"] .metrics > div {
+		padding: 13px 16px;
+		background: #16191e;
+		border-radius: 10px;
+	}
+	.garage .ops[data-workspace="customers"] .metrics b {
+		font-size: 18px;
+		margin: 4px 0 0;
+	}
+	.garage .ops[data-workspace="customers"] .row:has(input[type="search"]) {
+		display: grid;
+		grid-template-columns: 1fr auto auto;
+		align-items: center;
+		gap: 12px;
+	}
+	.garage .ops[data-workspace="customers"] .row input[type="search"] {
+		margin: 0;
+		max-width: none;
+	}
+	.garage .showOps .quoteSearch input {
+		width: min(100%, 430px);
+	}
+	.garage .showOps .quoteSearch .quoteCount {
+		color: #b6c1cf;
+	}
+	.garage .showOps .quoteBlock {
+		gap: 14px;
+	}
+	.garage .showOps .quoteTotal {
+		text-align: right;
+	}
+	.garage .showOps .quoteHeader strong {
+		color: #ffa061;
+		font-size: 21px;
+	}
+	.garage .showOps .quoteItems {
+		display: grid;
+		gap: 8px;
+		padding: 13px 0;
+		border-block: 1px solid #30353d;
+	}
+	.garage .showOps .quoteItems p span:last-child {
+		color: #f6f7fa;
+		font-weight: 600;
+	}
+	.garage .showOps .quoteControls {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 22px;
+	}
+	.garage .showOps .quoteControls details[open] {
+		flex: 1 0 100%;
+		order: 1;
+		min-width: 0;
+	}
+	.garage .showOps .quoteControls .revokeQuote {
+		margin-left: auto;
+		color: #ffb7ab;
+		background: transparent;
+		border-color: #69443e;
+	}
+	.garage .showOps .taskBlock form.opsLine {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr) minmax(
+				145px,
+				0.8fr
+			) auto;
+		align-items: end;
+		border-top: 1px solid #333943;
+		padding-top: 12px;
+	}
+	.garage .showOps .taskBlock form strong {
+		font-size: 15px;
+		align-self: center;
+	}
+	.garage .showOps .taskBlock form.opsLine > span {
+		align-self: center;
+		color: #bfc7d2;
+	}
+	.garage .showOps .opsLine > select,
+	.garage .showOps .opsLine > input {
+		width: auto;
+		flex: 1 1 150px;
+	}
+	.garage .showOps .partnerFilters {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		align-items: end;
+	}
+	.garage .showOps .partnerFilters > * {
+		width: 100%;
+		min-width: 0;
+	}
+	.garage .showOps .partnerFilters :is(select, input, button) {
+		height: 44px;
+		width: 100%;
+	}
+	.garage .showOps .partnerMetrics {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.garage .showOps .opsTable {
+		border: 1px solid #30353d;
+		border-radius: 12px;
+	}
+	.garage .showOps .opsTable :is(td, th) {
+		min-width: 0;
+		padding: 10px;
+		overflow-wrap: normal;
+	}
+	.garage .showOps .opsTable td:nth-child(4) {
+		overflow-wrap: anywhere;
+		min-width: 105px;
+	}
+	.garage .showOps .opsTable td:nth-child(2) button {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: #ffa061;
+		text-align: left;
+	}
+	.garage .showOps .opsTable :is(td, th):last-child {
+		position: sticky;
+		right: 0;
+		background: #191e24;
+	}
+	@container content (max-width: 870px) {
+		.garage .ops .invoiceSummary.row,
+		.garage .workspaceBody .ops .ledgerTools,
+		.garage .showOps .taskBlock form.opsLine,
+		.garage .showOps .partnerFilters {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.garage .showOps .taskBlock form.opsLine button {
+			justify-self: stretch;
+			width: 100%;
+		}
+		.garage .ops[data-workspace="customers"] .metrics,
+		.garage .showOps .partnerMetrics {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.garage .ops[data-workspace="customers"] .row:has(input[type="search"]) {
+			grid-template-columns: 1fr 1fr;
+		}
+		.garage .ops[data-workspace="customers"] .row input[type="search"] {
+			grid-column: 1 / -1;
+		}
+	}
+	@container content (max-width: 610px) {
+		.garage .workspaceBody .ops .ledgerTools > label,
+		.garage .showOps .taskBlock form.opsLine > label,
+		.garage .showOps .taskBlock form.opsLine button {
+			grid-column: 1 / -1;
+		}
+		.garage .ops .invoiceSummary.row {
+			grid-template-columns: minmax(0, 1fr);
+			justify-items: start;
+			gap: 12px;
+		}
+		.garage .showOps .quoteTotal {
+			text-align: left;
+		}
+		.garage .showOps .quoteControls .revokeQuote {
+			margin-left: 0;
+		}
+		.garage .showOps .partnerTabs {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 8px;
+		}
+		.garage .showOps.partnerBoard .partnerTabs.opsLine button {
+			width: 100%;
+			height: 100%;
+		}
+		.garage .showOps .opsTable :is(td, th):last-child {
+			position: static;
+		}
+		.garage .ops[data-workspace="customers"] .metrics > div,
+		.garage .partnerBoard.showOps .partnerMetrics > div {
+			padding: 10px;
+		}
+		.garage .ops[data-workspace="customers"] .metrics b,
+		.garage .showOps .partnerMetrics h3 {
+			font-size: 16px;
+		}
+	}
+	@container content (max-width: 395px) {
+		.garage .showOps .partnerFilters,
+		.garage .workspaceBody .ops .ledgerTools {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+}
+@media screen {
+	.studio.garage .noticeBell .showOps {
+		white-space: normal;
+		text-align: left;
+	}
+	.studio.garage .showOps .noticeTitle,
+	.studio.garage .noticeBell strong {
+		font: inherit;
+		font-weight: 650;
+		letter-spacing: normal;
+		font-size: 15px;
+	}
+	.studio .noticeTitle[data-unread="true"]::before {
+		content: "";
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: #ff822f;
+		margin-right: 8px;
+	}
+	.studio .noticeBell .opsCard {
+		padding: 12px;
+	}
+	.studio .partnerBoard .refinePartners {
+		border-block: 1px solid #32363e;
+		padding: 4px 0;
+	}
+	.studio .partnerBoard .refinePartners[open] {
+		padding-bottom: 18px;
+	}
+	.studio .partnerBoard .refinePartners summary {
+		width: fit-content;
+	}
+	.studio .showOps .opsCard strong {
+		letter-spacing: normal;
+	}
+	@container content (max-width: 870px) {
+		.garage .partnerBoard .opsTable :is(table, tbody) {
+			display: block;
+		}
+		.garage .partnerBoard .opsTable thead {
+			position: absolute;
+			clip-path: inset(100%);
+			height: 1px;
+			width: 1px;
+			overflow: hidden;
+		}
+		.garage .partnerBoard .opsTable tr {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			padding: 12px;
+			gap: 14px;
+			background: #15181d;
+			border-bottom: 1px solid #373e48;
+		}
+		.garage .partnerBoard .opsTable tr td[data-title] {
+			display: block;
+			padding: 0;
+			border: 0;
+			position: static;
+			background: none;
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+		.garage .partnerBoard .opsTable td[data-title]::before {
+			content: attr(data-title);
+			display: block;
+			color: #aeb7c4;
+			font-size: 12px;
+			margin-bottom: 4px;
+		}
+		.garage .partnerBoard .opsTable tr td:last-child {
+			grid-column: 1 / -1;
+		}
+		.garage .partnerBoard .opsTable tr td button {
+			min-height: 0;
+		}
+		.garage .partnerBoard .opsTable tr td:last-child button {
+			width: 100%;
+			min-height: 42px;
+		}
+	}
+}
+@media screen and (max-width: 600px) {
+	.studio.garage:has(.workspace) .portalHeader {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 6px;
+		align-items: center;
+		padding-block: 8px;
+	}
+	.studio.garage:has(.workspace) .portalHeader nav[aria-label="Main menu"] {
+		grid-column: 1 / -1;
+		display: flex;
+		gap: 0 14px;
+		justify-content: center;
+		flex-wrap: wrap;
+	}
+	.studio.garage:has(.workspace) .portalHeader .sessionActions {
+		flex-wrap: nowrap;
+		gap: 5px;
+	}
+	.studio.garage:has(.workspace)
+		.portalHeader
+		.sessionActions
+		> button[aria-label="Sign out"] {
+		width: 36px;
+		height: 38px;
+		padding: 0;
+		min-height: 38px;
+	}
+	.studio.garage:has(.workspace)
+		.portalHeader
+		.sessionActions
+		> button[aria-label="Sign out"]
+		span {
+		display: none;
+	}
+	.studio.garage:has(.workspace)
+		.portalHeader
+		.sessionActions
+		> button[aria-label="Sign out"]
+		svg {
+		display: block;
+	}
+	.studio.garage:has(.workspace) .portalHeader > a > strong {
+		font-size: clamp(15px, 4.5vw, 19px);
+		white-space: normal;
+	}
+	.studio.garage .workspace .openDrawer {
+		margin-bottom: 10px;
+	}
+	.studio.garage .workspace .workspaceHeading small {
+		display: none;
+	}
+	.studio.garage .workspace .workspaceHeading:not(:empty) {
+		margin-bottom: 16px;
+	}
+	.studio.garage .workspaceBody .ops .ledgerTools {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.studio.garage .workspaceBody .ops .ledgerTools button {
+		padding: 6px;
+		font-size: 13px;
+		white-space: normal;
+	}
+}
+@container content (max-width: 650px) {
+	.garage .ops .scrollTable[data-compact="true"] {
+		max-height: none;
+		overflow: visible;
+		border: 0;
+	}
+	.garage
+		.ops
+		.scrollTable[data-compact="true"]
+		:is(table, tbody, tfoot, tfoot tr) {
+		display: block;
+		white-space: normal;
+	}
+	.garage .ops .scrollTable[data-compact="true"] thead {
+		display: none;
+	}
+	.garage .ops .scrollTable[data-compact="true"] tbody tr {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		border-radius: 12px;
+		padding: 14px;
+		gap: 14px;
+		background: #16191e;
+		border: 1px solid #30353d;
+		margin-bottom: 12px;
+	}
+	.garage .ops .scrollTable[data-compact="true"] tbody td[data-title] {
+		position: static;
+		padding: 0;
+		border: none;
+		background: none;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		min-width: 0;
+	}
+	.garage .ops .scrollTable[data-compact="true"] td[data-title]::before {
+		content: attr(data-title);
+		display: block;
+		font-size: 12px;
+		color: #b6bece;
+		margin-bottom: 3px;
+	}
+	.garage .ops .scrollTable[data-compact="true"] tfoot td {
+		display: block;
+		position: static;
+		border-radius: 9px;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}

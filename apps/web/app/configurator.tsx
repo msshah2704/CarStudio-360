@@ -1,24 +1,28 @@
-import { Loading } from "./loading";
-import { useEffect, useState, useRef } from "react";
 import {
 	ArrowLeft,
-	Check,
 	CarFront,
+	Check,
+	Expand,
+	Minus,
+	Plus,
 	Printer,
 	Search,
-	Plus,
-	Minus,
-	Expand,
 	X,
 } from "lucide-react";
-import { pdf } from "./document-pdf";
-import { today } from "./reports";
+import { useEffect, useRef, useState } from "react";
 import { decimalValue } from "../../../packages/validation/operations";
-import { api } from "./studio-api";
 import { demoCars, demoExtras, sampleFit } from "./demo/garage";
+import { pdf } from "./document-pdf";
+import { Loading } from "./loading";
+import { PartnerPicker } from "./referrals";
+import { today } from "./reports";
+import { MakeQuote } from "./showroom";
+import { api } from "./studio-api";
+import "./studio-light.css";
+import { films, hasSheet, Spin } from "./car-spin";
 import { usePhotoSpin } from "./photo-spin";
-import { Spin, films, hasSheet } from "./car-spin";
 import { Photo } from "./studio-photo";
+
 type Car = (typeof demoCars)[number] &
 	Partial<
 		Record<
@@ -57,12 +61,17 @@ export function money(n: bigint) {
 }
 const cost = (x: Extra) => paise(x.price) + paise(x.installation);
 export function Configurator({
+	immersive = false,
 	demo = false,
 	canOrder = false,
+	features = [],
 }: {
+	immersive?: boolean;
 	demo?: boolean;
 	canOrder?: boolean;
+	features?: string[];
 }) {
+	const [changing, change] = useState(false);
 	const [cars, set] = useState<Car[]>(demo ? demoCars : []),
 		[brand, choose] = useState(""),
 		[car, pick] = useState<Car>(),
@@ -95,11 +104,17 @@ export function Configurator({
 		search("");
 	}
 	return (
-		<div className="config">
+		<div className={immersive ? "config lightStudio" : "config"}>
 			<div className="configTitle">
 				<div>
 					<h1>
-						Vehicle <em>Configurator</em>
+						{immersive ? (
+							"Choose your car."
+						) : (
+							<>
+								Vehicle <em>Configurator</em>
+							</>
+						)}
 					</h1>
 					<p>
 						{car
@@ -179,7 +194,7 @@ export function Configurator({
 				</>
 			) : (
 				<div className="buildGrid">
-					<div className="vehicleControls panel">
+					<div className="vehicleControls panel" data-expanded={changing}>
 						<button
 							type="button"
 							className="back"
@@ -191,6 +206,17 @@ export function Configurator({
 							<ArrowLeft size={16} />
 							All models
 						</button>
+						{immersive && (
+							<button
+								type="button"
+								className="changeCar"
+								aria-expanded={changing}
+								onClick={() => change(!changing)}
+							>
+								{car.make} {car.model} · {car.variant}　
+								{changing ? "Done ↑" : "Change vehicle ↓"}
+							</button>
+						)}
 						<section>
 							<h3>
 								<b>1</b> Select brand
@@ -283,6 +309,8 @@ export function Configurator({
 						<p>Changing vehicles clears selected upgrades.</p>
 					</div>
 					<Build
+						immersive={immersive}
+						features={features}
 						canOrder={canOrder && !demo}
 						car={car}
 						key={car.id}
@@ -299,13 +327,17 @@ export function Configurator({
 	);
 }
 function Build({
+	immersive,
 	car,
 	demo,
+	features,
 	canOrder,
 }: {
+	immersive: boolean;
 	car: Car;
 	demo: boolean;
 	canOrder: boolean;
+	features: string[];
 }) {
 	const [receipt, confirmOrder] = useState("");
 	const [items, list] = useState<Extra[]>([]),
@@ -358,6 +390,8 @@ function Build({
 	if (ppf && film !== "Clear")
 		layers.unshift("film-" + film.toLowerCase().replaceAll(" ", "-"));
 	const photos = usePhotoSpin(car.id, angle, layers);
+	const [split, setSplit] = useState(50),
+		[compare, toggle] = useState(false);
 	const preview = photo ? (
 		<Photo name={car.model} image={car.image} />
 	) : (
@@ -377,6 +411,62 @@ function Build({
 			ceramic={matches(/ceramic/i)}
 		/>
 	);
+	const displayPreview =
+		immersive && !photo && layers.length > 0 ? (
+			<div className="comparison">
+				<div className="compareFrame">
+					{preview}
+					{compare && (
+						<>
+							<div
+								className="original"
+								aria-hidden="true"
+								style={{ clipPath: "inset(0 " + (100 - split) + "% 0 0)" }}
+							>
+								<Spin
+									images={photos?.slice(0, 1)}
+									model={car.model}
+									body={car.body}
+									colour={car.colour}
+									angle={angle}
+									rotate={rotate}
+									film="Clear"
+									alloy={false}
+									led={false}
+									ceramic={false}
+								/>
+							</div>
+							<span className="divider" style={{ left: split + "%" }} />
+						</>
+					)}
+				</div>
+				<div className="compareActions">
+					<button
+						type="button"
+						aria-pressed={compare}
+						onClick={() => toggle(!compare)}
+					>
+						{compare ? "Exit comparison" : "Compare original"}
+					</button>
+					{compare && (
+						<label>
+							Original
+							<input
+								type="range"
+								min="0"
+								max="100"
+								aria-label="Original percentage"
+								value={split}
+								onChange={(e) => setSplit(Number(e.target.value))}
+							/>
+							Modified
+						</label>
+					)}
+				</div>
+			</div>
+		) : (
+			preview
+		);
 	const controls = (
 		<div className="spinTools">
 			<div className="choices">
@@ -517,7 +607,7 @@ function Build({
 					<Expand size={18} />
 				</button>
 				<div>
-					{preview}
+					{displayPreview}
 					{controls}
 				</div>
 				<div className="carMeta">
@@ -536,6 +626,14 @@ function Build({
 						className="spinOverlay"
 					>
 						<div>
+							{immersive && (
+								<div className="expandedTitle">
+									<small>Expanded preview</small>
+									<h2>
+										{car.make} {car.model} · {car.variant}
+									</h2>
+								</div>
+							)}
 							<button
 								className="zoom"
 								type="button"
@@ -544,15 +642,30 @@ function Build({
 							>
 								<X />
 							</button>
-							{preview}
+							{displayPreview}
 							{controls}
+							{immersive && (
+								<button
+									className="returnBuild"
+									type="button"
+									onClick={() => previewDialog.current?.close()}
+								>
+									Back to build　↙
+								</button>
+							)}
 						</div>
 					</dialog>
 				)}
 			</div>
 			<div className="extras panel">
 				<h2>
-					Customize your <em>{car.model}</em>
+					{immersive ? (
+						"Upgrades"
+					) : (
+						<>
+							Customize your <em>{car.model}</em>
+						</>
+					)}
 				</h2>
 				<div className="choices">
 					{[
@@ -638,7 +751,19 @@ function Build({
 					)}
 				</div>
 			</div>
-			<div className="estimate panel">
+			{immersive && (
+				<a className="estimateLink" href="#buildEstimate">
+					<span>
+						{selected.length} {selected.length === 1 ? "upgrade" : "upgrades"}
+						　·　{money(total)}
+					</span>{" "}
+					Review estimate ↓
+				</a>
+			)}
+			<div
+				className="estimate panel"
+				id={immersive ? "buildEstimate" : undefined}
+			>
 				<div>
 					<h3>Selected upgrades ({selected.length})</h3>
 					<div className="choices">
@@ -706,6 +831,19 @@ function Build({
 				{receipt && !selected.length && <p role="status">{receipt}</p>}
 				{canOrder && selected.length > 0 && (
 					<PlaceOrder
+						features={features}
+						vehicleId={car.id}
+						lines={selected.map((x) => ({
+							id: x.id,
+							name:
+								x.name +
+								(/ppf|paint protection film/i.test(x.name) ? " · " + film : ""),
+							category: x.category ?? "",
+							price: decimalValue(cost(x)),
+							quantity: counts[x.id],
+							tax: "0",
+							warranty: "",
+						}))}
 						vehicle={[car.make, car.model, car.variant, car.year, car.colour]
 							.filter(Boolean)
 							.join(" ")}
@@ -727,12 +865,26 @@ function Build({
 }
 
 function PlaceOrder({
+	features,
+	vehicleId,
+	lines,
 	vehicle,
 	items,
 	clear,
 }: {
 	vehicle: string;
 	items: { name: string; quantity: number }[];
+	features: string[];
+	vehicleId: string;
+	lines: {
+		id: string;
+		name: string;
+		category: string;
+		quantity: number;
+		price: string;
+		tax: string;
+		warranty: string;
+	}[];
 	clear: (message: string) => void;
 }) {
 	const [customers, load] =
@@ -740,12 +892,21 @@ function PlaceOrder({
 		[person, pick] = useState(""),
 		[busy, lock] = useState(false),
 		[error, report] = useState("");
+	const orderKey = useRef({ details: "", id: "" });
+	const [partner, choosePartner] = useState(""),
+		[referred, refer] = useState(false),
+		[pending, retry] = useState("");
 	const customer = customers?.find((c) => c.id === person);
 	async function run() {
 		if (busy) return;
 		report("");
 		lock(true);
 		try {
+			if (pending) {
+				await api("showroom", { action: "attach", job: pending, partner });
+				clear("Work order " + pending + " linked. Billing is pending.");
+				return;
+			}
 			if (!customers) {
 				load(await api("staff/order-customers"));
 				return;
@@ -764,7 +925,30 @@ function PlaceOrder({
 				)
 			)
 				return;
-			const order = await api("staff/orders", { person, vehicle, items });
+			const details = JSON.stringify([person, vehicle, items, partner]);
+			if (orderKey.current.details !== details)
+				orderKey.current = { details, id: crypto.randomUUID() };
+			const order = await api("staff/orders", {
+				person,
+				vehicle,
+				items,
+				...(features.includes("referrals")
+					? { request: orderKey.current.id, ...(referred ? { partner } : {}) }
+					: {}),
+			});
+			if (referred && partner && !order.linked) {
+				try {
+					await api("showroom", { action: "attach", job: order.id, partner });
+				} catch {
+					retry(order.id);
+					report(
+						"Order saved. Referral failed. Retry linking or ask Admin to link order " +
+							order.id +
+							" from Referral history.",
+					);
+					return;
+				}
+			}
 			clear(
 				"Work order " +
 					order.id.slice(0, 8) +
@@ -784,36 +968,76 @@ function PlaceOrder({
 	}
 	return (
 		<div className="orderForCustomer">
-			{customers && (
-				<label>
-					Customer
-					<select
-						disabled={busy}
-						value={person}
-						onChange={(e) => pick(e.target.value)}
-					>
-						<option value="">
-							{customers.length ? "Select a customer" : "No active customers"}
-						</option>
-						{customers.map((c) => (
-							<option key={c.id} value={c.id}>
-								{c.name} · {c.code}
+			<div className="orderMain">
+				{customers && (
+					<label>
+						Customer
+						<select
+							disabled={busy || !!pending}
+							value={person}
+							onChange={(e) => {
+								pick(e.target.value);
+								choosePartner("");
+								refer(false);
+							}}
+						>
+							<option value="">
+								{customers.length ? "Select a customer" : "No active customers"}
 							</option>
-						))}
-					</select>
-				</label>
+							{customers.map((c) => (
+								<option key={c.id} value={c.id}>
+									{c.name} · {c.code}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
+				{customer && features.includes("referrals") && (
+					<div className="showOps">
+						<label>
+							<input
+								type="checkbox"
+								disabled={!!pending}
+								checked={referred}
+								onChange={(e) => refer(e.target.checked)}
+							/>{" "}
+							Referred customer (optional)
+						</label>
+					</div>
+				)}
+				<button
+					type="button"
+					disabled={
+						busy || Boolean(customers && !customer) || (referred && !partner)
+					}
+					onClick={run}
+				>
+					{busy
+						? "Please wait…"
+						: pending
+							? "Retry referral"
+							: customers
+								? "Place work order"
+								: "Order for customer"}
+				</button>
+			</div>
+			{customer && referred && features.includes("referrals") && (
+				<div className="partnerFields">
+					<PartnerPicker value={partner} onChange={choosePartner} />
+				</div>
 			)}
-			<button
-				type="button"
-				disabled={busy || Boolean(customers && !customer)}
-				onClick={run}
-			>
-				{busy
-					? "Please wait…"
-					: customers
-						? "Place work order"
-						: "Order for customer"}
-			</button>
+			{customer && !pending && features.includes("quotes") && (
+				<details className="showOps">
+					<summary>Quotation options</summary>
+					<MakeQuote
+						key={person + JSON.stringify(lines)}
+						vehicleId={vehicleId}
+						customer={person}
+						vehicle={vehicle}
+						lines={lines}
+					/>
+				</details>
+			)}
 			{error && <p role="alert">{error}</p>}
 		</div>
 	);

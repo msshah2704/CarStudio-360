@@ -1,3 +1,4 @@
+import { enqueue, enabled } from "./alerts";
 import { z } from "zod";
 import {
 	BadRequestException,
@@ -216,6 +217,7 @@ export async function record(
 	u: User,
 	body: unknown,
 	orderLines?: string,
+	orderRequest?: string,
 ) {
 	const result = operation.or(teamChange).safeParse(body);
 	if (!result.success) throw new BadRequestException();
@@ -252,6 +254,21 @@ export async function record(
 			throw new ConflictException();
 		validateWorkers(d.workers, job.lead, job.assistant);
 		await assign(job.id, d.revision, d.workers);
+		const old = job.workers ?? [];
+		await enqueue(
+			c,
+			u,
+			job.id,
+			old.length ? "Reassigned" : "Assigned",
+			d.workers.filter((id) => !old.includes(id)),
+		);
+		await enqueue(
+			c,
+			u,
+			job.id,
+			"Removed",
+			old.filter((id) => !d.workers.includes(id)),
+		);
 		return { ok: true, id: job.id };
 	}
 	const ref =
@@ -261,6 +278,7 @@ export async function record(
 	const id =
 		"person" in d ? d.person : ref && "person" in ref ? ref.person : null;
 	const extra: Record<string, unknown> = orderLines ? { orderLines } : {};
+	if (orderRequest) extra.orderRequest = orderRequest;
 	let kind: string = d.kind;
 	let data: object = d;
 	let day = new Intl.DateTimeFormat("en-CA", {
@@ -443,6 +461,19 @@ export async function record(
 		);
 		if (d.kind === "job" && d.workers?.length)
 			await assign(row.rows[0].id, 0, d.workers);
+		if (d.kind === "job") {
+			await enqueue(c, u, row.rows[0].id, "Created");
+			await enqueue(
+				c,
+				u,
+				row.rows[0].id,
+				"Assigned",
+				[d.lead, d.assistant, ...(d.workers ?? [])].filter(
+					(id) => id && id !== u.id,
+				),
+			);
+		}
+		if (d.kind === "complete") await enqueue(c, u, d.reference, "Completed");
 		await audit(c, u, `${kind}.record.${row.rows[0].id}`);
 		return { ok: true, id: row.rows[0].id };
 	} catch (e) {
@@ -560,7 +591,20 @@ export async function placeOrder(c: PoolClient, u: OrderUser, body: unknown) {
 	if (!(await orderAccess(c, u))) throw new ForbiddenException();
 	const parsed = customerOrder.safeParse(body);
 	if (!parsed.success) throw new BadRequestException();
-	const { person, vehicle, items } = parsed.data;
+	const { person, vehicle, items, request, partner } = parsed.data;
+	if (request) {
+		const existing = (
+			await c.query(
+				"select id,person,data from identity_service.record where kind='job' and actor=$1 and data->>'orderRequest'=$2",
+				[u.id, request],
+			)
+		).rows[0];
+		if (existing) {
+			if (existing.person !== person || existing.data.vehicle !== vehicle)
+				throw new ConflictException();
+			return { ok: true, id: existing.id, linked: false };
+		}
+	}
 	const lines = items.map((i) => i.name + " × " + i.quantity).join(", ");
 	const day = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "Asia/Kolkata",
@@ -568,7 +612,7 @@ export async function placeOrder(c: PoolClient, u: OrderUser, body: unknown) {
 		month: "2-digit",
 		day: "2-digit",
 	}).format(new Date());
-	return record(
+	const result = await record(
 		c,
 		u,
 		{
@@ -586,5 +630,21 @@ export async function placeOrder(c: PoolClient, u: OrderUser, body: unknown) {
 			notes: lines.length <= 160 ? "" : lines,
 		},
 		lines.length > 160 ? lines : undefined,
+		request,
 	);
+	if (!partner) return result;
+	if (!enabled("referrals")) return { ...result, linked: false };
+	await c.query("savepoint referral_link");
+	try {
+		const linked = await c.query(
+			"insert into showroom_ops.referral(org,branch,actor,job,partner) select $1,$2,$3,$4,id from showroom_ops.partner where id=$5 and data->>'active'='true'",
+			[u.org, u.branch, u.id, result.id, partner],
+		);
+		if (linked.rowCount) await audit(c, u, "showroom.attach." + result.id);
+		await c.query("release referral_link");
+		return { ...result, linked: !!linked.rowCount };
+	} catch {
+		await c.query("rollback to referral_link");
+		return { ...result, linked: false };
+	}
 }

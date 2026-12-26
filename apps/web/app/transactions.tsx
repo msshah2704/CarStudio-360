@@ -401,15 +401,19 @@ function Receipt({ e, w, save }: { e: DocumentEntry } & Data) {
 	);
 	return (
 		<div className="record">
-			<div className="row">
+			<div className="row invoiceSummary">
 				<button
 					type="button"
 					className="quiet"
 					aria-expanded={show}
 					onClick={() => open(!show)}
 				>
-					{e.day} · {e.kind === "invoice" ? e.number : e.month} ·{" "}
-					{e.snapshot?.name} {show ? "−" : "+"}
+					<span>
+						{e.snapshot?.name} {show ? "−" : "+"}
+					</span>
+					<span className="invoiceNumber">
+						{e.kind === "invoice" ? e.number : e.month} · {e.day}
+					</span>
 				</button>
 				<b>{rupees(cents(e.total || "0"))}</b>
 				<span
@@ -648,46 +652,51 @@ function Work({ w, save, e }: { e: Extract<Entry, { kind: "job" }> } & Data) {
 				/>
 			)}
 			{!done && (
-				<form
-					className="filters"
-					onSubmit={(ev) => {
-						const d = values(ev);
-						const billingLines = bill
-							? undefined
-							: (proposed ?? [{ ...blank(), name: e.service, price: d.price }]);
-						if (
-							confirm(
-								billingLines
-									? "Complete this job and issue an unpaid Non-GST invoice for " +
-											rupees(totalBill(billingLines)) +
-											"?"
-									: "Complete this job using the existing invoice?",
+				<details className="finishJob">
+					<summary>Complete job</summary>
+					<form
+						className="filters"
+						onSubmit={(ev) => {
+							const d = values(ev);
+							const billingLines = bill
+								? undefined
+								: (proposed ?? [
+										{ ...blank(), name: e.service, price: d.price },
+									]);
+							if (
+								confirm(
+									billingLines
+										? "Complete this job and issue an unpaid Non-GST invoice for " +
+												rupees(totalBill(billingLines)) +
+												"?"
+										: "Complete this job using the existing invoice?",
+								)
 							)
-						)
-							save({
-								kind: "complete",
-								reference: e.id,
-								day: d.day,
-								billingLines,
-							});
-					}}
-				>
-					<Day min={e.day} />
-					{!bill && !proposed && (
-						<label>
-							Bill amount ₹
-							<input
-								type="number"
-								name="price"
-								min="0.01"
-								step="0.01"
-								required
-							/>
-						</label>
-					)}
-					{!bill && <span>Issues an unpaid Non-GST invoice</span>}
-					<button type="submit">Complete job</button>
-				</form>
+								save({
+									kind: "complete",
+									reference: e.id,
+									day: d.day,
+									billingLines,
+								});
+						}}
+					>
+						<Day min={e.day} />
+						{!bill && !proposed && (
+							<label>
+								Bill amount ₹
+								<input
+									type="number"
+									name="price"
+									min="0.01"
+									step="0.01"
+									required
+								/>
+							</label>
+						)}
+						{!bill && <span>Issues an unpaid Non-GST invoice</span>}
+						<button type="submit">Complete job</button>
+					</form>
+				</details>
 			)}
 		</div>
 	);
@@ -701,7 +710,11 @@ export function Transactions({
 	const [person, select] = useState(customer?.id || ""),
 		[reverse, sort] = useState(false),
 		[open, show] = useState(false),
-		[query, search] = useState("");
+		[query, search] = useState(
+			mode === "jobs"
+				? (new URLSearchParams(location.search).get("job") ?? "")
+				: "",
+		);
 	const a = w.people.find((p) => p.id === person);
 	const billing = mode === "billing";
 	const entries = w.entries
@@ -710,7 +723,10 @@ export function Transactions({
 				e.kind === (billing ? "invoice" : "job") &&
 				"person" in e &&
 				(!person || e.person === person) &&
-				JSON.stringify(e).toLowerCase().includes(query.toLowerCase()),
+				[JSON.stringify(e), w.people.find((p) => p.id === e.person)?.name]
+					.join(" ")
+					.toLowerCase()
+					.includes(query.toLowerCase()),
 		)
 		.sort((a, b) => (reverse ? -1 : 1) * a.day.localeCompare(b.day));
 	const queue = unbilled(w)
@@ -761,6 +777,11 @@ export function Transactions({
 					<input
 						type="search"
 						value={query}
+						placeholder={
+							billing
+								? "Invoice, customer or item"
+								: "Customer, vehicle or service"
+						}
 						onChange={(e) => search(e.target.value)}
 					/>
 				</label>
@@ -787,13 +808,15 @@ export function Transactions({
 			)}
 			{billing && !open && queue.length > 0 && (
 				<>
-					<h3>
-						Awaiting invoice · {queue.length}{" "}
-						{queue.length === 1 ? "job" : "jobs"}
-					</h3>
-					{queue.map((j) => (
-						<Work key={j.id} e={j} w={w} save={save} />
-					))}
+					<details className="invoiceQueue" open={!entries.length}>
+						<summary>
+							Awaiting invoice · {queue.length}{" "}
+							{queue.length === 1 ? "job" : "jobs"}
+						</summary>
+						{queue.map((j) => (
+							<Work key={j.id} e={j} w={w} save={save} />
+						))}
+					</details>
 				</>
 			)}
 			{billing && (

@@ -1,3 +1,5 @@
+import { actions } from "../../packages/validation/showroom";
+import { cents, decimalValue } from "../../packages/validation/operations";
 import "reflect-metadata";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 
@@ -8,6 +10,7 @@ import { principal } from "../../packages/contracts";
 import { command, type Row } from "../../packages/validation/catalogue";
 import { protect, listen, send, type Request } from "../../packages/runtime";
 import { Channel, type Reply, failure } from "./channel";
+const showroomChannel = new Channel("identity");
 const reviewChannel = new Channel("identity");
 const identity = new Channel("identity"),
 	catalogue = new Channel("catalogue"),
@@ -17,6 +20,16 @@ setInterval(() => limits.clear(), 60000).unref();
 const origin = process.env.WEB_ORIGIN;
 if (!origin) throw Error("Missing WEB_ORIGIN");
 const identityRoutes = [
+	...[
+		"partners",
+		"tasks",
+		"quotes",
+		"referrals",
+		"inbox",
+		"settings",
+		"features",
+	].map((k) => "GET showroom/" + k),
+	"POST showroom",
 	"GET branding",
 	"POST branding",
 	"GET cms/public",
@@ -83,13 +96,69 @@ class Gateway {
 			(req.headers.origin !== origin || req.headers["x-studio"] !== "1")
 		)
 			return send(res, 403, { message: "Forbidden" });
+		if (path === "showroom" && post) {
+			const input = actions.safeParse(req.body);
+			if (!input.success) return send(res, 400, { message: "Invalid request" });
+			const d = input.data;
+			if (d.action === "quote") {
+				const auth = await identity.call(req, "internal/session", until);
+				if (auth.status !== 200) return respond(auth);
+				const actor = principal.safeParse(auth.body);
+				if (!actor.success) return respond(failure("identity"));
+				const read = Object.assign(Object.create(req), { method: "GET" });
+				const [cars, items] = await Promise.all(
+					["", "" + d.vehicleId].map((value) =>
+						catalogue.call(
+							read,
+							"catalogue/studio?vehicle=" + encodeURIComponent(value),
+							until,
+							actor.data,
+						),
+					),
+				);
+				if (cars.status !== 200 || items.status !== 200)
+					return respond(failure("catalogue"));
+				const car = (cars.body as Record<string, string>[]).find(
+					(v) => v.id === d.vehicleId,
+				);
+				if (
+					!car ||
+					[car.make, car.model, car.variant, car.year, car.colour]
+						.filter(Boolean)
+						.join(" ") !== d.vehicle
+				)
+					return send(res, 409, { message: "Vehicle changed" });
+				for (const l of d.lines) {
+					const product = (items.body as Record<string, string>[]).find(
+						(p) => p.id === l.id,
+					);
+					if (
+						!product ||
+						!(
+							l.name === product.name ||
+							(/ppf|paint protection film/i.test(product.name) &&
+								l.name.startsWith(product.name + " · "))
+						) ||
+						cents(l.price) !==
+							cents(product.price) + cents(product.installation) ||
+						cents(l.tax) !== 0n
+					)
+						return send(res, 409, { message: "Refresh pricing" });
+					l.category = product.category || "";
+					l.warranty = "";
+					l.price = decimalValue(cents(l.price));
+				}
+				req.body = d;
+			}
+		}
 		if (identityRoutes.includes(`${req.method} ${path}`))
 			return respond(
-				await (path.startsWith("reviews") ? reviewChannel : identity).call(
-					req,
-					path,
-					until,
-				),
+				await (path.startsWith("showroom")
+					? showroomChannel
+					: path.startsWith("reviews")
+						? reviewChannel
+						: identity
+				).call(req, path, until),
 			);
 		if (
 			![

@@ -358,15 +358,12 @@
 	}
 }
 .garage .estimate .orderForCustomer {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: end;
-	gap: var(--space-3);
 	grid-column: 1 / -1;
 	min-width: 0;
 	max-width: 100%;
 }
 .garage .estimate .orderForCustomer label {
+	margin: 0;
 	display: grid;
 	gap: 6px;
 	min-width: 0;

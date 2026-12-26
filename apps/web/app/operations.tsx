@@ -124,7 +124,7 @@ export function Operations({
 		report("");
 	}
 	return (
-		<div className="ops panel">
+		<div className="ops panel" data-workspace={mode}>
 			{busy && <Loading>Loading records…</Loading>}
 			{error && <p role="alert">{error}</p>}
 			{notice && <p role="status">{notice}</p>}
@@ -161,6 +161,7 @@ function Directory({
 	add: () => void;
 	save: Save;
 }) {
+	const [expanded, expand] = useState(false);
 	const [filters, filter] = useState<Record<string, string>>({}),
 		[sort, by] = useState<Col>(staff ? "name" : "bills"),
 		[desc, reverse] = useState(!staff),
@@ -212,6 +213,10 @@ function Directory({
 	};
 	const columns = staff ? employeeColumns : customerColumns;
 	const keys = Object.keys(columns) as Col[];
+	const visibleKeys: Col[] =
+		staff || expanded
+			? keys
+			: ["name", "mobile", "visits", "bills", "received", "balance"];
 	const names = columns as Record<Col, string>;
 	const facets: Col[] = staff
 		? ["status", "designation", "department", "employment"]
@@ -310,11 +315,11 @@ function Directory({
 					Export CSV
 				</button>
 			</div>
-			<details
-				className="directoryFilters"
-				open={typeof window !== "undefined" && window.innerWidth >= 768}
-			>
-				<summary>Filters and sorting</summary>
+			<details className="directoryFilters">
+				<summary>
+					Filters and sorting{" "}
+					{Object.values(filters).filter(Boolean).length > 0 && "· Active"}
+				</summary>
 				<div className="filters">
 					{facets.map((k) => controls(k, names[k], choices[k] || []))}
 					{!staff && (
@@ -399,9 +404,23 @@ function Directory({
 				<p role="alert">Cannot refresh directory. Retry your search.</p>
 			)}
 
+			{!staff && (
+				<div className="directoryBar">
+					<h3>Customer directory · {count}</h3>
+					<button
+						type="button"
+						className="quiet"
+						aria-pressed={expanded}
+						onClick={() => expand(!expanded)}
+					>
+						{expanded ? "Compact view" : "All columns"}
+					</button>
+				</div>
+			)}
 			<section
 				aria-busy={pending}
 				className="scrollTable"
+				data-compact={!staff && !expanded}
 				aria-label={staff ? "Employee directory" : "Customer directory"}
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: support keyboard scrolling in wide tables.
 				tabIndex={0}
@@ -409,7 +428,7 @@ function Directory({
 				<table>
 					<thead>
 						<tr>
-							{keys.map((k) => (
+							{visibleKeys.map((k) => (
 								<th key={k}>
 									<button
 										type="button"
@@ -428,8 +447,8 @@ function Directory({
 					<tbody>
 						{rows.map((r) => (
 							<tr key={r.id} onClick={() => open(r.id)}>
-								{keys.map((k) => (
-									<td key={k}>
+								{visibleKeys.map((k) => (
+									<td data-title={names[k]} key={k}>
 										{k === "name" ? (
 											<button type="button">
 												{r.image && (
@@ -450,7 +469,7 @@ function Directory({
 					</tbody>
 					<tfoot>
 						<tr>
-							<td colSpan={keys.length}>
+							<td colSpan={visibleKeys.length}>
 								Filtered · {count}{" "}
 								{staff
 									? `employees · Payroll ${rupees(sums.salary)} · Revenue ${rupees(sums.revenue)}`

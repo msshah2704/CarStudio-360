@@ -63,6 +63,7 @@ export function documentText(e: DocumentEntry, entries: Entry[]) {
 // Rasterize with browser fonts so regional scripts and rupee symbols survive PDF export.
 type Configuration = {
 	kind: "configuration";
+	quote?: { id: string; showroom: string; contact: string; customer: string };
 	vehicle: string;
 	day: string;
 	lines: Extract<Entry, { kind: "invoice" }>["lines"];
@@ -96,7 +97,12 @@ export function pdf(
 			ctx.drawImage(logo, x, (136 - h) / 2, w, h);
 			x += w + 20;
 		}
-		ctx.fillText(studioName(), x, 86, 630 - x);
+		ctx.fillText(
+			e.kind === "configuration" && e.quote ? e.quote.showroom : studioName(),
+			x,
+			86,
+			630 - x,
+		);
 		ctx.fillStyle = "#202428";
 		ctx.font = "26px sans-serif";
 		ctx.fillText(`Page ${pages.length + 1}`, 1020, 1690);
@@ -229,6 +235,12 @@ export function pdf(
 		);
 		text(e.day, 1170, y, 300, 26, true, ink, true);
 		y += 50;
+		if (e.kind === "configuration" && e.quote) {
+			paragraph("Quotation " + e.quote.id);
+			paragraph(
+				[e.quote.customer, e.quote.contact].filter(Boolean).join(" · "),
+			);
+		}
 		if (invoice) {
 			const s = invoice.snapshot;
 			paragraph(

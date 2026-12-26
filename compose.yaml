@@ -33,6 +33,7 @@ services:
         required: false
     volumes: ["./.local/maintenance:/policy:ro"]
     environment:
+      SHOWROOM_FEATURES: ${SHOWROOM_FEATURES:-}
       POLICY_DIR: /policy
     healthcheck:
       test: ["CMD","node","-e","fetch('http://127.0.0.1:3101/health/ready').then(r=>process.exit(r.ok?0:1))"]
@@ -116,6 +117,10 @@ services:
       timeout: 4s
       retries: 5
       start_period: 8s
+  mailpit:
+    profiles: ["mailtest"]
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
   worker:
     build:
       context: .
@@ -133,6 +138,7 @@ services:
         required: false
     volumes: ["./.local/maintenance:/policy:ro"]
     environment:
+      SHOWROOM_FEATURES: ${SHOWROOM_FEATURES:-}
       POLICY_DIR: /policy
     healthcheck:
       test: ["CMD","node","-e","fetch('http://127.0.0.1:3104/health/ready').then(r=>process.exit(r.ok?0:1))"]

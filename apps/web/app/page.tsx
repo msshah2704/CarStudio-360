@@ -1,17 +1,18 @@
 "use client";
+import { ArrowUpRight, MapPin, Menu, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, Plus, MapPin, Menu, X } from "lucide-react";
 import { Wordmark } from "./branding";
-import { useBrand } from "./studio-name";
 import { api } from "./studio-api";
 import {
-	StudioMap,
 	ContactLinks,
-	sampleContact,
 	type Live,
+	StudioMap,
+	sampleContact,
 } from "./studio-info";
+import { useBrand } from "./studio-name";
 import "./home.css";
+import { LightStudy } from "./light-study";
 import { Reviews } from "./reviews";
 
 const services = [
@@ -153,25 +154,9 @@ export default function Home() {
 			</header>
 			<main>
 				<div>
-					<div className="homeHero">
-						<div className="homeWrap">
-							<div className="homeLabel">360° CAR CUSTOMISATION</div>
-							<h1>
-								Your car.
-								<br />
-								<em>Your style.</em>
-							</h1>
-							<p>
-								Preview wheels, lighting and paint finishes on your car. Build a
-								configuration and take your estimate with you.
-							</p>
-							<Link className="homeCta" href="/showroom">
-								Explore showroom <ArrowRight size={19} />
-							</Link>
-						</div>
-					</div>
+					<LightStudy />
 					<section id="services" className="homeWrap homeBlock">
-						<div className="homeLabel">OUR SERVICES</div>
+						<div className="homeLabel">03　/　OUR SERVICES</div>
 						<h2>Customise your car</h2>
 						<div className="homeGrid">
 							{services.map(([title, position, copy]) => (

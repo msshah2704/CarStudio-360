@@ -12,7 +12,7 @@ try {
 	for (const width of [1440, 390]) {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto("/");
-		await expect(page.locator(".homeHero")).toBeVisible();
+		await expect(page.locator(".study")).toBeVisible();
 		await expect(
 			page.locator('a[href^="/admin"],a[href^="/staff"]'),
 		).toHaveCount(0);
