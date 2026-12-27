@@ -113,6 +113,7 @@ export function protect(
 	service: keyof typeof ports,
 	db?: Pool,
 ) {
+	app.getHttpAdapter().getInstance().disable("x-powered-by");
 	const key = process.env.SERVICE_KEY;
 	if (service !== "gateway" && !key?.match(/^[a-f0-9]{64}$/))
 		throw Error("Missing service credential");
@@ -139,6 +140,8 @@ export function protect(
 		req.headers["x-parent-span"] = span.spanId;
 		res.once("finish", () => span.finish(res.statusCode));
 
+		res.setHeader("X-Content-Type-Options", "nosniff");
+		res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
 		res.setHeader("X-Request-Id", id);
 		res.setHeader("Cache-Control", "no-store");
 		const path = req.url?.split("?")[0];

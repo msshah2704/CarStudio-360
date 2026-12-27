@@ -24,11 +24,15 @@ jobs:
           pnpm generate
           pnpm seed
           pnpm lint
+          node tests/preflight.mjs
           pnpm typecheck
           pnpm test
           pnpm build
+          node infrastructure/scripts/check-exposure.mjs
+          pnpm audit --audit-level=high
           pnpm infra
           node tests/isolation.mjs
+          bash infrastructure/scripts/launch-drill.sh
           pnpm exec playwright install --with-deps chromium
           pnpm e2e
       - name: Build affected images without publishing

@@ -44,9 +44,16 @@ async function lock(c: PoolClient, u: User) {
 	]);
 }
 export async function publicScope(c: PoolClient) {
-	const branch = await c.query(
-		"select m.org,m.branch from identity_service.local_owner_setup s join membership m on m.id=s.member order by m.id limit 1",
-	);
+	const configured = process.env.PUBLIC_SHOWROOM_ID;
+	if (!configured && process.env.WEB_ORIGIN?.startsWith("https://"))
+		return false;
+	const branch = configured
+		? await c.query("select org,id as branch from showroom where id=$1", [
+				z.uuid().parse(configured),
+			])
+		: await c.query(
+				"select m.org,m.branch from identity_service.local_owner_setup s join membership m on m.id=s.member order by m.id limit 1",
+			);
 	if (!branch.rowCount) return false;
 	const { org, branch: id } = branch.rows[0];
 	await c.query(

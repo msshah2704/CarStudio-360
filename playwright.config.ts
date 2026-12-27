@@ -14,6 +14,7 @@ export default defineConfig({
 			timeout: 90000,
 		},
 		{
+			env: { WEB_ORIGIN: "http://localhost:3000" },
 			command: "pnpm --filter @studio/web exec next start -H localhost",
 			url: "http://localhost:3000",
 			timeout: 90000,

@@ -7,3 +7,12 @@
 **/dist
 **/*.log
 test-results
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.har
+**/*.dump
+**/*.sql.gz
+.pnpm-store
+docs

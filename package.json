@@ -30,7 +30,7 @@
     "rxjs": "7",
     "zod": "4",
     "otpauth": "9",
-    "bullmq": "5",
+    "bullmq": "6.9.3",
     "pino": "10",
     "lucide-react": "latest",
     "react": "19.3.1",

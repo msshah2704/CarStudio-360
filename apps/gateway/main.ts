@@ -82,20 +82,14 @@ class Gateway {
 					: body,
 			);
 		};
-		const address = req.socket.remoteAddress ?? "unknown";
-		const n = (limits.get(address) ?? 0) + 1;
-		limits.set(address, n);
-		if (n > 600)
-			return send(res, 429, { message: "Please wait before retrying" });
 		const url = new URL(req.url ?? "/", "http://localhost");
 		const legacy = !url.pathname.startsWith("/api/v1/");
 		const path = url.pathname.replace(/^\/api\/(v1\/)?/, "");
 		const post = req.method === "POST";
-		if (
-			post &&
-			(req.headers.origin !== origin || req.headers["x-studio"] !== "1")
-		)
-			return send(res, 403, { message: "Forbidden" });
+		if (path === "auth/owner" && origin !== "http://localhost:3000") {
+			if (req.method === "GET") return send(res, 200, { available: false });
+			return send(res, 404, { message: "Unknown route" });
+		}
 		if (path === "showroom" && post) {
 			const input = actions.safeParse(req.body);
 			if (!input.success) return send(res, 400, { message: "Invalid request" });
@@ -279,10 +273,51 @@ class Gateway {
 }
 @Module({ controllers: [Gateway] })
 class App {}
+function validForm(value: unknown, depth = 0): boolean {
+	if (depth > 24) return false;
+	if (!value || typeof value !== "object") return true;
+	return Object.entries(value).every(
+		([key, child]) =>
+			key !== "__proto__" &&
+			key !== "prototype" &&
+			key !== "constructor" &&
+			!key.includes("\0") &&
+			validForm(child, depth + 1),
+	);
+}
 async function start() {
 	const app = await NestFactory.create<
 		import("@nestjs/platform-express").NestExpressApplication
 	>(App, { logger: false, bodyParser: false });
+	// Bound work before parsing uploads. Forwarded IP headers are not trusted.
+	app.use((req: Request, res: ServerResponse, next: () => void) => {
+		res.setHeader("Cache-Control", "no-store");
+		res.setHeader("X-Content-Type-Options", "nosniff");
+		if (req.method === "GET" && req.url?.startsWith("/health/")) return next();
+		const address = req.socket.remoteAddress ?? "unknown";
+		const post = req.method === "POST";
+		const take = (key: string, max: number) => {
+			const n = (limits.get(key) ?? 0) + 1;
+			limits.set(key, n);
+			return n <= max;
+		};
+		if (!take(address, 600) || (post && !take("write:" + address, 240))) {
+			res.setHeader("Retry-After", "60");
+			return send(res, 429, { message: "Please wait before retrying" });
+		}
+		if (
+			(req.headers.origin && req.headers.origin !== origin) ||
+			(post &&
+				(req.headers.origin !== origin || req.headers["x-studio"] !== "1"))
+		)
+			return send(res, 403, { message: "Forbidden" });
+		if (
+			post &&
+			!/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")
+		)
+			return send(res, 415, { message: "JSON required" });
+		next();
+	});
 	app.useBodyParser("json", {
 		limit: "4mb",
 		inflate: false,
@@ -291,9 +326,34 @@ async function start() {
 			req.method === "POST" &&
 			!!req.headers["content-type"]?.startsWith("application/json"),
 	});
-	app.useBodyParser("json", { limit: "100kb" });
+	app.useBodyParser("json", { limit: "100kb", inflate: false });
+	// Avoid reflecting parser messages, body fragments or internal stack traces.
+	app.use(
+		(
+			error: { status?: number },
+			_req: Request,
+			res: ServerResponse,
+			_next: () => void,
+		) => {
+			const status =
+				error.status === 413 || error.status === 415 ? error.status : 400;
+			send(res, status, { message: "Invalid request" });
+		},
+	);
+	// Preserve text and password bytes. Reject unsafe object shapes before
+	// forwarding to services, which still apply their own field schemas.
+	app.use((req: Request, res: ServerResponse, next: () => void) => {
+		if (req.method === "POST" && !validForm(req.body))
+			return send(res, 400, { message: "Invalid request" });
+		next();
+	});
 	protect(app, "gateway");
-	if (origin === "http://localhost:3000") {
+	if (
+		origin === "http://localhost:3000" &&
+		process.env.NODE_ENV === "development" &&
+		process.env.LOCAL_API_DOCS === "1" &&
+		!process.env.BIND
+	) {
 		const schema = SwaggerModule.createDocument(
 			app,
 			new DocumentBuilder()
