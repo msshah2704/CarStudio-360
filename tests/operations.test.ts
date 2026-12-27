@@ -433,3 +433,60 @@ it("assigns multiple active workers without sharing revenue or changing a comple
 		revenue: BigInt(0),
 	});
 });
+
+import { commission } from "../packages/validation/showroom";
+import { finance } from "../apps/identity/showroom";
+import { dispatch } from "../apps/worker/showroom";
+
+it("uses half-up paise and requires settlement and a fresh approval after a refund", () => {
+	expect(commission("100000", "5")).toBe("5000.00");
+	expect(commission("0.10", "5")).toBe("0.01");
+	const d = {
+		job: crypto.randomUUID(),
+		request: crypto.randomUUID(),
+		revision: 0,
+		notes: "Test",
+	};
+	const r: Parameters<typeof finance>[0] = {
+		history: [],
+		total: "100000",
+		received: "1000",
+	};
+	r.history.push(
+		finance(r, { ...d, action: "propose", rate: "5", amount: "100000" }),
+	);
+	expect(() => finance(r, { ...d, action: "approve" })).toThrow();
+	r.received = r.total;
+	r.history.push(finance(r, { ...d, action: "approve" }));
+	const pay = {
+		...d,
+		action: "pay" as const,
+		amount: "2500",
+		method: "Cash",
+		reference: "TEST",
+		date: "2020-01-01",
+	};
+	expect(() => finance(r, { ...pay, amount: "5000.01" })).toThrow();
+	r.history.push(finance(r, pay));
+	r.history.push(finance(r, { ...d, action: "refund", amount: "15000" }));
+	expect(() => finance(r, pay)).toThrow();
+	expect(r.history.at(-1)?.paid).toBe("2500.00");
+});
+it("keeps failed and simulated deliveries distinct from confirmed delivery", async () => {
+	const row = { channel: "SMS", address: "0000000000", attempts: 0 };
+	const writes: unknown[][] = [];
+	const pool = {
+		connect: async () => ({
+			release() {},
+			async query(sql: string, args: unknown[]) {
+				if (sql.startsWith("update")) writes.push(args);
+				return { rows: [row] };
+			},
+		}),
+	} as unknown as Parameters<typeof dispatch>[0];
+	await dispatch(pool, ["sms"]);
+	row.address = "";
+	await dispatch(pool, ["sms"]);
+	await dispatch(pool, []);
+	expect(writes.map((r) => r[1])).toEqual(["Simulated", "Failed", "Cancelled"]);
+});

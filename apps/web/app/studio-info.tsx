@@ -1,15 +1,15 @@
-import { useBrand } from "./studio-name";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-	siteFields,
 	type Content,
 	type PageRecord,
+	siteFields,
 } from "../../../packages/validation/operations";
-import { api } from "./studio-api";
-import { Photo } from "./studio-photo";
 import { compress } from "./compress";
 import { demoCars } from "./demo/garage";
+import { api } from "./studio-api";
+import { useBrand } from "./studio-name";
+import { Photo } from "./studio-photo";
 export type Live = { id: string; data: Content }[];
 const tabs = { about: "About Us", contact: "Contact Us", gallery: "Gallery" };
 type Tab = keyof typeof tabs;
@@ -144,65 +144,152 @@ export function StudioInfo({
 			return () => tag.remove();
 		}
 	}, [d, preview, brand.name]);
-	if (page === "gallery")
+	const modal = useRef<HTMLDialogElement>(null);
+	const [selected, select] = useState(0);
+	const [viewing, view] = useState(false);
+	if (page === "gallery") {
+		const photos = pictures.length
+			? pictures
+					.filter((r) => !category || r.data.category === category)
+					.map(({ id, data: x }) => ({
+						id,
+						image: source(x.image),
+						alt: x.alt || x.title,
+						title: x.title,
+						category: x.category,
+						description: x.description,
+					}))
+			: demoCars
+					.filter((_, i) => i % 2 === 0)
+					.map((c) => ({
+						id: c.id,
+						image: c.image,
+						alt: c.model,
+						title: c.make + " " + c.model,
+						category: "",
+						description: "",
+					}));
+		const current = photos[selected];
+		function advance(step: number) {
+			select((i) => (i + step + photos.length) % photos.length);
+		}
 		return (
 			<>
-				<h1>Gallery</h1>
-				{pictures.length ? (
+				{preview ? (
 					<>
-						<div className="choices">
-							{[
-								"",
-								...new Set(
-									pictures.map((r) => r.data.category).filter(Boolean),
-								),
-							].map((x) => (
-								<button
-									key={x}
-									type="button"
-									aria-pressed={category === x}
-									onClick={() => choose(x)}
-								>
-									{x || "All photos"}
-								</button>
-							))}
-						</div>
-						<div className="models">
-							{pictures
-								.filter((r) => !category || r.data.category === category)
-								.map(({ id, data: x }) => (
-									<div className="model" key={id}>
-										<Photo image={source(x.image)} name={x.alt || x.title} />
-										<span>
-											<span>
-												<small>{x.category}</small>
-												{x.title}
-											</span>
-										</span>
-										<p>{x.description}</p>
-									</div>
-								))}
-						</div>
+						<h1>Gallery</h1>
+						{!pictures.length && <p>Sample vehicle collection</p>}
 					</>
 				) : (
-					<>
-						<p>Sample vehicle collection</p>
-						<div className="models">
-							{demoCars
-								.filter((_, i) => i % 2 === 0)
-								.map((c) => (
-									<div className="model" key={c.id}>
-										<Photo image={c.image} name={c.model} />
-										<span>
-											{c.make} {c.model}
-										</span>
-									</div>
-								))}
+					<div className="collectionCover">
+						<small>Studio photography</small>
+						<h1>Gallery</h1>
+						<p>
+							{pictures.length
+								? "Select a photo to see the details."
+								: "Sample vehicle collection"}
+						</p>
+					</div>
+				)}
+				{pictures.length > 0 && (
+					<div className="choices">
+						{[
+							"",
+							...new Set(pictures.map((r) => r.data.category).filter(Boolean)),
+						].map((x) => (
+							<button
+								key={x}
+								type="button"
+								aria-pressed={category === x}
+								onClick={() => {
+									choose(x);
+									select(0);
+								}}
+							>
+								{x || "All photos"}
+							</button>
+						))}
+					</div>
+				)}
+				<div className="models">
+					{photos.map((x, i) => (
+						<div className="model" key={x.id}>
+							<Photo image={x.image} name={x.alt} />
+							<span>
+								<span>
+									{x.category && <small>{x.category}</small>}
+									{x.title}
+								</span>
+							</span>
+							{x.description && <p>{x.description}</p>}
+							{!preview && (
+								<button
+									className="openPhoto"
+									type="button"
+									aria-label={"Enlarge " + x.title}
+									onClick={() => {
+										select(i);
+										view(true);
+										modal.current?.showModal();
+									}}
+								/>
+							)}
 						</div>
-					</>
+					))}
+				</div>
+				{!preview && current && (
+					<dialog
+						ref={modal}
+						onClose={() => view(false)}
+						className="collectionViewer"
+						aria-label="Gallery photo"
+						onKeyDown={(e) => {
+							if (e.key === "ArrowLeft") advance(-1);
+							if (e.key === "ArrowRight") advance(1);
+						}}
+					>
+						<div className="row">
+							<small>
+								{selected + 1} / {photos.length}
+							</small>
+							<button type="button" onClick={() => modal.current?.close()}>
+								Close ×
+							</button>
+						</div>
+						{viewing && (
+							<Photo
+								key={current.id}
+								image={current.image}
+								name={current.alt}
+							/>
+						)}
+						<div className="row">
+							<h2 aria-live="polite">{current.title}</h2>
+							{photos.length > 1 && (
+								<div className="choices">
+									<button
+										type="button"
+										aria-label="Previous photo"
+										onClick={() => advance(-1)}
+									>
+										←
+									</button>
+									<button
+										type="button"
+										aria-label="Next photo"
+										onClick={() => advance(1)}
+									>
+										→
+									</button>
+								</div>
+							)}
+						</div>
+						{current.description && <p>{current.description}</p>}
+					</dialog>
 				)}
 			</>
 		);
+	}
 	if (page === "about")
 		return (
 			<div
@@ -250,8 +337,15 @@ export function StudioInfo({
 				{d ? (
 					<>
 						<ContactLinks contact={d} />
+						{!preview && d.address && <h2>Visit the studio</h2>}
 						<p>{d.address}</p>
 						<p>
+							{!preview && d.hours && (
+								<strong>
+									Opening hours
+									<br />
+								</strong>
+							)}
 							{d.hours} {d.holidays && ` · Closed ${d.holidays}`}
 						</p>
 						<div className="choices">

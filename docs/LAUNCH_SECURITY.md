@@ -1,0 +1,34 @@
+# Launch security review
+
+**Hold public launch.** Scope covers the local working tree and locally reachable Git history. RC1 and existing Docker images predate this review. Build fresh artifacts after review. The synthetic integration environment uses a separate Compose project and ports. No live service, external account or production infrastructure was evaluated.
+
+## Local evidence
+
+- PostgreSQL and Redis started on loopback. The database reported 44 non-system tables. Read-only connection checks passed for identity, inventory, catalogue and worker. None of those roles had superuser, role creation, database creation or row security bypass. Keep provisioning credentials out of app processes.
+- Secret files had owner-only permissions. The example file is tracked. Other local environment files are ignored. A Git object pattern scan reviewed 341 text blobs and 8 commit messages and identified 13 binary blobs. No confirmed credential was found. Remaining caveats include binary content, deleted remote refs, metadata, logs, prior downloads and transformed secrets.
+- Run node infrastructure/scripts/check-exposure.mjs after a build. It compares configured credential strings to repository files, public assets and built static files without printing secret values. No flagged paths in this run. This is a limited check, not proof that a key has never leaked.
+- pnpm audit initially reported high advisories for effect and mysql2 and moderate advisories for semver and cron-parser. Targeted overrides and BullMQ 6.9.3 brought the registry report to zero. Remove overrides when upstream versions resolve cleanly. Verify upgrade and rollback against representative pending jobs before switching any existing queue. The isolated worker round trip and backlog checks passed.
+- Staff and customer passwords use salted Argon2id. Sessions use opaque cookies, server-side digests, expiry and inactivity checks. HTTPS selects Secure, HttpOnly, host-only cookies. The local HTTP demo cannot verify TLS. Synthetic secure-origin testing observed secure cookie flags and denial of owner setup docs. Guest and sales sessions received the Next.js not-found view for admin. Streaming can still return HTTP 200. The synthetic owner passed with MFA on a fresh code after an initial 401.
+- Public administrators enter through /staff. The server checks the current session for accounts.manage. HTTPS requires an enrolled second factor and MFA-authenticated session. Local bootstrap is only for localhost demonstrations. The gateway still enforces origin, JSON and X-Studio checks. Individual services remain responsible for resource ownership. Invoice reads use session organization, branch and customer. Review access also checks job relationships. These checks do not certify every endpoint.
+- CMS URLs use HTTPS validation, job and account inputs use schemas and React escapes displayed text. The gateway rejects dangerous object keys, deep nesting, compressed requests and oversized bodies. CSP uses per-request script nonces. Inline styles and external HTTPS images remain allowed for existing layouts and catalogue content. Consider a verified image host allowlist before accepting untrusted external assets.
+- Browser checks cover CSP nonce rotation, no indexing, authentication, cross-origin denial and malformed request handling. First staff browser run timed out. Subsequent suite passed. Unit tests passed 23/23. Build, typecheck, lint, isolated showroom and review DB checks and eight isolation groups passed. One initial admin login received 401 and succeeded on retry. No production load or independent penetration test.
+
+## Required before launch
+
+1. Provision a separate private production database and Redis. Use fresh managed secrets, restricted application roles, verified encrypted transport, encrypted backups and a tested restore. Do not copy seed accounts, local owner setup or the development database into production.
+2. Review every administrator and enroll MFA privately. One local admin-capable account lacks a factor. Verify owner recovery with a second authorized method before cutover. Never put an emergency password or developer bypass in frontend code.
+3. Set the exact HTTPS WEB_ORIGIN consistently for web, gateway and identity. Keep GATEWAY_URL consistent at build and runtime. Expose only the TLS web edge. Enforce host allowlisting, restricted operator access, body limits and shared per-client rate limits at that edge. Current in-process counters are per socket peer and reset each minute. Proxied visitors can share quotas. Restarting or scaling services changes enforcement.
+4. Use production builds. Keep inspector, documentation and source maps off. Use private infrastructure authentication with MFA for diagnostics. The optional API documentation flag is for local development only. Inspect CDN caches, sanitized logging, response headers and backups on the actual host. Do not cache signed-in responses or nonce-bearing pages.
+5. Check asset rights, remove demonstration data and retest each role using separate accounts. Verify uploaded media privacy, public review approval, payment reconciliation, password recovery and access revocation. Review third-party service permissions and rotate any credential suspected of exposure at its issuer.
+
+## Guidance
+
+[Next.js CSP](https://nextjs.org/docs/app/guides/content-security-policy) · [OWASP REST security](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html)
+
+## Post-hackathon launch preparation
+
+The [provider-neutral launch guide](../infrastructure/production/README.md) supersedes local setup instructions for live use. New container startup checks cover service configuration, role flags, TLS and administrator factors. The public website uses PUBLIC_SHOWROOM_ID for HTTPS instead of requiring the demo owner. Nginx syntax passed nginx -t with a temporary certificate and no public listener.
+
+Local evidence includes 23 unit cases, 13 browser cases, 8 isolation groups, worker round trip, 7 build targets and a zero-advisory lockfile report. The first restore verification query had a shell quoting error. Corrected source and restored counts matched (44 tables, 17 staff, 17 memberships, 16 migrations). A second automated drill bootstrapped a schema-only copy, checked two synthetic sign-ins through identity with HTTPS origin settings, rejected missing and replayed codes and restored the archive with two factor-bearing staff, two memberships and two audit records. This was local loopback traffic, not a live TLS test.
+
+The configuration test ran locally. Hosted CI, final production image startup with managed TLS, live enrollment, provider recovery, distributed limits, off-site backup schedules, internet testing and independent review remain unverified. No production service was provisioned.

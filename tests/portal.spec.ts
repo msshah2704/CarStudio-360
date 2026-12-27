@@ -10,6 +10,7 @@ test("showroom, password-only portals and staff product view", async ({
 	await expect(page.locator(".estimate h2")).toHaveText("₹14,500");
 	await page.getByRole("button", { name: "Add one Apex alloy wheel" }).click();
 	await expect(page.locator(".estimate h2")).toHaveText("₹29,000");
+	await page.getByRole("button", { name: /Change vehicle/i }).click();
 	await page.getByRole("button", { name: "Thar", exact: true }).click();
 	await expect(page.locator(".estimate h2")).toHaveText("₹0");
 	await expect(page.getByText("Contour floor mats")).toHaveCount(0);
@@ -160,7 +161,7 @@ test("main menu follows the session role across showroom and portal pages", asyn
 		await links.filter({ hasText: title }).click();
 		await expect(
 			page.getByRole("heading", {
-				name: title === "Showroom" ? "Vehicle Configurator" : title,
+				name: title === "Showroom" ? "Choose your car." : title,
 				exact: true,
 			}),
 		).toBeVisible();

@@ -1,0 +1,277 @@
+[data-collection] .collectionCover h1 {
+	max-width: 55%;
+}
+[data-collection] .collectionCover p {
+	max-width: 42%;
+	color: #d1dce1;
+	margin: 0;
+}
+[data-collection] .studioContact p {
+	color: var(--muted);
+	margin: 12px 0 24px;
+}
+[data-collection] .model > p {
+	padding: 0 20px 20px;
+	color: var(--muted);
+}
+[data-collection] .accountDetails p {
+	padding: 14px 0;
+	color: var(--muted);
+}
+[data-collection] .reviewArea > p:only-of-type {
+	padding: 26px;
+	border: 1px solid var(--edge);
+	border-radius: 18px;
+	color: var(--muted);
+}
+.studio.garage[data-collection] {
+	--accent: #edbc82;
+	--fire: var(--accent);
+	--edge: #ffffff24;
+	--paper: #f4f1e9;
+	--muted: #bac8ce;
+	color: var(--paper);
+	background:
+		radial-gradient(ellipse at 72% 0%, #172931, transparent 56%), #070c10;
+}
+[data-collection] .portalHeader {
+	border-color: var(--edge);
+}
+.studio[data-collection]
+	:is(.cta, button:not(.ratingStar, .openPhoto, .quiet)) {
+	background: var(--paper);
+	color: #10191e;
+	border-radius: 32px;
+	border: 1px solid transparent;
+	min-height: 42px;
+	padding: 10px 19px;
+}
+.studio[data-collection] :is(nav, .choices) button:not(.ratingStar) {
+	color: var(--paper);
+	background: #121c23;
+	border: 1px solid var(--edge);
+}
+.studio[data-collection] :is(nav, .choices) button[aria-pressed="true"] {
+	background: var(--paper);
+	color: #10191e;
+}
+.studio[data-collection] :is(button:not(.openPhoto, .ratingStar), .cta):hover {
+	background: #edbc82;
+	color: #10191e;
+}
+.studio[data-collection] :focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+.studio[data-collection]
+	:is(.reviewCard, .panel, .record, .model, .collectionViewer) {
+	background: linear-gradient(125deg, #14212b, #0c131a 80%);
+	border: 1px solid var(--edge);
+	border-radius: 20px;
+	color: var(--paper);
+	min-width: 0;
+}
+[data-collection] .collectionCover,
+.studio[data-collection] .hero.story {
+	padding: clamp(28px, 4.5vw, 78px);
+	border-radius: 22px;
+	margin: 24px 0;
+	isolation: isolate;
+	background:
+		linear-gradient(90deg, #0b151d 26%, transparent 68%),
+		url(/light-study.webp) right 53% / 70% auto no-repeat,
+		#060a0e;
+}
+.studio[data-collection] .hero.story {
+	min-height: 60svh;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: flex-start;
+	background:
+		linear-gradient(90deg, #071017 18%, #071017c9 37%, transparent 72%),
+		url(/light-study.webp) right 52% / 76% auto no-repeat,
+		#030709;
+}
+.studio[data-collection] .hero.story[style] {
+	background-size: cover;
+	background-position: center;
+}
+.studio[data-collection] .hero.story > * {
+	max-width: min(40%, 530px);
+}
+.studio[data-collection] .hero.story p {
+	max-width: 100%;
+	margin: 10px 0 24px;
+	line-height: 1.7;
+	color: #d1dce1;
+}
+.studio[data-collection] .hero.story > p {
+	max-width: min(40%, 530px);
+}
+.studio[data-collection] :is(.collectionCover, .story) h1 {
+	font: 500 clamp(38px, 5vw, 90px) / 1.04 system-ui;
+	letter-spacing: -0.058em;
+	margin: 12px 0 22px;
+	text-wrap: balance;
+}
+.studio[data-collection]
+	:is(.collectionCover, .story, .model, .collectionViewer)
+	small,
+[data-collection] .accountDetails dt {
+	color: var(--accent);
+	font: 12px / 1.5 monospace;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+.studio[data-collection] .studioContact {
+	padding: clamp(22px, 4vw, 64px);
+	gap: 5vw;
+	min-height: 56svh;
+}
+[data-collection] .studioContact iframe {
+	filter: saturate(0.65);
+	border: none;
+}
+[data-collection] .studioContact strong {
+	color: var(--paper);
+}
+.studio[data-collection] :is(.contacts a, .story a:not(.cta)) {
+	color: #f3c993;
+	overflow-wrap: anywhere;
+	max-width: 100%;
+}
+[data-collection] .models {
+	margin-top: 24px;
+}
+.studio[data-collection] .models {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+	gap: 20px;
+}
+.studio[data-collection] .model {
+	position: relative;
+	overflow: hidden;
+	max-width: 720px;
+}
+.studio[data-collection] .model .openPhoto {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	background: none;
+	cursor: zoom-in;
+	outline-offset: -4px;
+}
+.studio[data-collection] .collectionViewer {
+	width: min(94vw, 1000px);
+	padding: 18px;
+	max-height: 94dvh;
+	margin: auto;
+	overflow: auto;
+}
+.collectionViewer::backdrop {
+	background: #030609ed;
+}
+.studio[data-collection] .collectionViewer .photo {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 3 / 2;
+	object-fit: contain;
+	margin: 14px 0;
+	border-radius: 12px;
+}
+.studio[data-collection] .collectionViewer img.photo {
+	max-height: 62dvh;
+}
+.studio[data-collection] > .reviewArea {
+	padding-top: 0;
+}
+[data-collection] .reviewArea nav {
+	margin: 24px 0;
+	gap: 10px;
+}
+[data-collection]
+	.reviewArea
+	:is(.reviewScore, .reviewCard strong, .reviewCard summary) {
+	color: var(--accent);
+}
+.studio[data-collection]
+	.reviewArea
+	:is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+	background: #0b151c;
+	border-color: #364951;
+	color: var(--paper);
+	border-radius: 12px;
+}
+.studio[data-collection] .reviewArea .ratingStar {
+	color: #efbd80;
+	background: #131e26;
+	border-color: #485660;
+}
+[data-collection] .accountDetails {
+	padding: clamp(20px, 3vw, 52px);
+}
+[data-collection] .accountDetails h2 {
+	font-size: clamp(24px, 3vw, 42px);
+	font-weight: 500;
+}
+[data-collection] .accountDetails dl {
+	padding: 24px 0;
+	border-block: 1px solid var(--edge);
+}
+[data-collection] .accountDetails dd {
+	margin-top: 7px;
+}
+@media (max-width: 760px) {
+	[data-collection] .collectionCover,
+	.studio[data-collection] .hero.story {
+		background:
+			linear-gradient(0deg, #09131b 0%, #09131b 48%, transparent 85%),
+			url(/light-study.webp) center -3vw / 100% auto no-repeat,
+			#09131b;
+		padding: 39vw 22px 24px;
+		margin: 12px 0;
+		min-height: 0;
+	}
+	.studio[data-collection] .hero.story > *,
+	.studio[data-collection] .hero.story > p,
+	[data-collection] .collectionCover :is(h1, p) {
+		max-width: 100%;
+	}
+	.studio[data-collection] .hero.story[style] {
+		padding-top: 28px;
+		text-shadow: 0 1px 6px #000;
+	}
+	.studio[data-collection] .reviewArea nav {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.studio[data-collection] .reviewArea nav button {
+		padding: 9px 5px;
+		font-size: 13px;
+		height: 100%;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	[data-collection] .collectionCover,
+	[data-collection] .story {
+		animation: collectionReveal 0.65s ease-out;
+	}
+	@keyframes collectionReveal {
+		from {
+			clip-path: inset(0 0 12% round 22px);
+		}
+		to {
+			clip-path: inset(0 round 22px);
+		}
+	}
+	[data-collection] .model .photo {
+		transition: transform 0.55s ease-out;
+	}
+	[data-collection] .model:is(:hover, :focus-within) .photo {
+		transform: scale(1.04);
+	}
+}

@@ -1,11 +1,12 @@
 "use client";
-import { cents, rupees } from "../../../packages/validation/operations";
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
-import { api } from "./studio-api";
+import { type FormEvent, useEffect, useState } from "react";
+import { cents, rupees } from "../../../packages/validation/operations";
 import { compress } from "./compress";
 import { CustomerInvoices } from "./customer-invoices";
 import { Loading } from "./loading";
+import { Quotes } from "./showroom";
+import { api } from "./studio-api";
 import "./reviews.css";
 
 type Media = { kind: string; data: string };
@@ -95,27 +96,42 @@ function DetailsPanel() {
 		</section>
 	);
 }
-export function CustomerAccount() {
-	const [tab, select] = useState("Customer details");
+export function CustomerAccount({ quotes }: { quotes?: boolean }) {
+	const [tab, select] = useState(
+		quotes && new URLSearchParams(location.search).has("quote")
+			? "Quotations"
+			: "Customer details",
+	);
 	return (
 		<div className="reviewArea">
-			<h1>Customer account</h1>
+			<div className="collectionCover">
+				<small>My garage</small>
+				<h1>Customer account</h1>
+				<a className="cta" href="/showroom">
+					Customize my car ↗
+				</a>
+			</div>
 			<nav aria-label="Customer account">
-				{["Customer details", "Billing & invoices", "Reviews & feedback"].map(
-					(t) => (
-						<button
-							type="button"
-							key={t}
-							aria-pressed={tab === t}
-							onClick={() => select(t)}
-						>
-							{t}
-						</button>
-					),
-				)}
+				{[
+					"Customer details",
+					"Billing & invoices",
+					"Reviews & feedback",
+					...(quotes ? ["Quotations"] : []),
+				].map((t) => (
+					<button
+						type="button"
+						key={t}
+						aria-pressed={tab === t}
+						onClick={() => select(t)}
+					>
+						{t}
+					</button>
+				))}
 			</nav>
 			{tab === "Customer details" ? (
 				<DetailsPanel />
+			) : tab === "Quotations" ? (
+				<Quotes customer />
 			) : tab === "Billing & invoices" ? (
 				<CustomerInvoices />
 			) : (

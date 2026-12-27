@@ -1,28 +1,31 @@
 "use client";
+import { ArrowRight, LayoutDashboard, LogOut, Search } from "lucide-react";
+import Link from "next/link";
+import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
+import { FeatureBoundary } from "./boundary";
+import { Branding, Wordmark } from "./branding";
+import Catalogue from "./catalogue";
+import { Configurator } from "./configurator";
+import { Inventory } from "./inventory-panel";
 import { Loading } from "./loading";
 import { StaffCustomers } from "./staff-customers";
-import { Wordmark, Branding } from "./branding";
-import { studioName, useBrand, refreshBrand } from "./studio-name";
-import Link from "next/link";
-import { useEffectEvent, useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, LogOut, Search, LayoutDashboard } from "lucide-react";
-
-import { SiteEditor, ContactLinks, type Live, StudioInfo } from "./studio-info";
-import Catalogue from "./catalogue";
 import { api } from "./studio-api";
-import { Configurator } from "./configurator";
+import { ContactLinks, type Live, SiteEditor, StudioInfo } from "./studio-info";
+import { refreshBrand, studioName, useBrand } from "./studio-name";
 import { Vehicles } from "./vehicles";
-import { Inventory } from "./inventory-panel";
-
-import { FeatureBoundary } from "./boundary";
 import "./portals.css";
 import "./garage.css";
 import "./operations.css";
 import "./responsive.css";
 import "./workspace.css";
-import { Workspace } from "./workspace";
-import { CustomerAccount, Reviews } from "./reviews";
+import "./dashboards.css";
+import "./customer-entry.css";
+import "./customer-pages.css";
 import { Operations } from "./operations";
+import { Referrals } from "./referrals";
+import { CustomerAccount, Reviews } from "./reviews";
+import { headings, Inbox, Quotes, Settings, Tasks } from "./showroom";
+import { Workspace } from "./workspace";
 
 const titles = {
 	admin: "Admin",
@@ -45,6 +48,7 @@ const publicMenu: Kind[] = [
 const adminMenu: Kind[] = [...publicMenu, "customer", "staff", "admin"];
 const staffMenu: Kind[] = [...publicMenu, "staff"];
 type User = {
+	features?: string[];
 	canOrder?: boolean;
 	email: string;
 	role: string;
@@ -169,6 +173,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 					? "customers"
 					: "overview";
 		const valid = [
+			...Object.keys(headings),
 			"overview",
 			"products",
 			"vehicles",
@@ -190,7 +195,10 @@ export default function Portal({ kind }: { kind: Kind }) {
 					? section
 					: initial
 				: kind === "staff" &&
-						(section === "myCustomers" || section === "reviews")
+						section &&
+						["myCustomers", "reviews", "tasks", "inbox", "quotes"].includes(
+							section,
+						)
 					? section
 					: "configure";
 		setView(next);
@@ -268,7 +276,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 			window.history.replaceState(
 				null,
 				"",
-				["myCustomers", "reviews"].includes(key)
+				["myCustomers", "reviews", "tasks", "inbox", "quotes"].includes(key)
 					? "/staff?section=" + key
 					: "/staff",
 			);
@@ -276,7 +284,17 @@ export default function Portal({ kind }: { kind: Kind }) {
 			window.history.replaceState(null, "", `/${kind}?section=${key}`);
 	}
 	const readable = user?.permissions.includes("catalogue.read");
+	const has = (key: string) => user?.features?.includes(key);
 	const actions = [
+		...(admin && has("referrals")
+			? [["referrals", "Referral management"]]
+			: []),
+		...(has("tasks") ? [["tasks", admin ? "Workshop tasks" : "My tasks"]] : []),
+		...(has("notifications") ? [["inbox", "Notifications"]] : []),
+		...(admin && has("notifications")
+			? [["settings", "Notification settings"]]
+			: []),
+		...(has("quotes") && user?.canOrder ? [["quotes", "Quotations"]] : []),
 		...(admin ? [["overview", "Overview"]] : []),
 		["configure", "Customize"],
 		["reviews", "Reviews & feedback"],
@@ -338,8 +356,15 @@ export default function Portal({ kind }: { kind: Kind }) {
 		);
 	}
 	return (
-		<div className={user || publicPage ? "studio garage" : "studio"}>
-			<header>
+		<div
+			className={user || publicPage ? "studio garage" : "studio"}
+			data-collection={
+				(publicPage && kind !== "showroom") || (customer && kind === "customer")
+					? kind
+					: undefined
+			}
+		>
+			<header className="portalHeader">
 				<Link href="/">
 					<Wordmark />
 				</Link>
@@ -376,6 +401,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 						))}
 				</nav>
 				<div className="row sessionActions">
+					{user && !customer && has("notifications") && (
+						<Inbox compact admin={!!isAdmin} />
+					)}
 					{user ? (
 						<>
 							<Link
@@ -394,6 +422,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 								</span>
 							</Link>
 							<button
+								aria-label="Sign out"
 								type="button"
 								className="quiet"
 								onClick={() =>
@@ -405,7 +434,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 									})
 								}
 							>
-								Sign out <LogOut size={16} />
+								<span>Sign out</span> <LogOut size={16} />
 							</button>
 						</>
 					) : (
@@ -423,29 +452,44 @@ export default function Portal({ kind }: { kind: Kind }) {
 				<Loading>Loading…</Loading>
 			) : kind === "reviews" ? (
 				<>
-					<h1>Reviews</h1>
+					<div className="collectionCover">
+						<small>Customer stories</small>
+						<h1>Reviews</h1>
+						<p>Hear from drivers about their completed installations.</p>
+					</div>
 					<Reviews mode="public" />
 				</>
 			) : kind === "showroom" ? (
-				<Configurator demo={!user} canOrder={user?.canOrder} />
+				<Configurator
+					immersive
+					features={user?.features}
+					demo={!user}
+					canOrder={user?.canOrder}
+				/>
 			) : kind === "about" || kind === "gallery" || kind === "contact" ? (
 				<StudioInfo page={kind} live={live} />
 			) : user && !admin && kind === "customer" ? (
 				<>
 					{customer ? (
-						<CustomerAccount />
+						<CustomerAccount quotes={has("quotes")} />
 					) : (
-						<Configurator canOrder={user.canOrder} />
+						<Configurator features={user?.features} canOrder={user.canOrder} />
 					)}
 				</>
 			) : !user ? (
-				<div className="entry">
+				<div className={kind === "customer" ? "entry customerEntry" : "entry"}>
 					<div className="scene">
 						<small>
-							{brand.name}　 /　 {kind.toUpperCase()}
+							{kind === "customer" ? (
+								"01　/　Light study"
+							) : (
+								<>
+									{brand.name}　 /　 {kind.toUpperCase()}
+								</>
+							)}
 						</small>
 						<h2>
-							{kind === "customer" ? "Your collection." : "Your workspace."}
+							{kind === "customer" ? "Light in motion." : "Your workspace."}
 						</h2>
 					</div>
 					<form
@@ -453,7 +497,11 @@ export default function Portal({ kind }: { kind: Kind }) {
 						className="login"
 						key={create ? "registration" : "login"}
 					>
-						<small>{kind.toUpperCase()} PORTAL</small>
+						<small>
+							{kind === "customer"
+								? "Customer account"
+								: kind.toUpperCase() + " PORTAL"}
+						</small>
 						<h1>
 							{create
 								? kind === "admin"
@@ -468,7 +516,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 									: "Use the email and invitation code provided by your studio."
 								: kind === "staff"
 									? "Use the email and password your admin gave you."
-									: `Continue with your ${kind} account.`}
+									: kind === "customer"
+										? "View your vehicles, invoices and service history."
+										: `Continue with your ${kind} account.`}
 						</p>
 						{create && (
 							<label>
@@ -591,35 +641,36 @@ export default function Portal({ kind }: { kind: Kind }) {
 									{customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF"}
 								</small>
 								<h1>
-									{view === "reviews"
-										? "Reviews & feedback"
-										: view === "overview"
-											? "Dashboard"
-											: view === "employees"
-												? "Staff"
-												: view === "customers" || view === "myCustomers"
-													? "Customers"
-													: view === "branding"
-														? "Branding"
-														: view === "website"
-															? "Website content"
-															: view === "billing"
-																? "Billing"
-																: view === "jobs"
-																	? "Work orders"
-																	: view === "vehicles"
-																		? "Vehicle directory"
-																		: view === "staff"
-																			? "Create staff account"
-																			: view === "password"
-																				? admin
-																					? "Email and password"
-																					: "Change password"
-																				: view === "access"
-																					? "Account access"
-																					: customer
-																						? "Your collection"
-																						: "Product inventory"}
+									{headings[view] ??
+										(view === "reviews"
+											? "Reviews & feedback"
+											: view === "overview"
+												? "Dashboard"
+												: view === "employees"
+													? "Staff"
+													: view === "customers" || view === "myCustomers"
+														? "Customers"
+														: view === "branding"
+															? "Branding"
+															: view === "website"
+																? "Website content"
+																: view === "billing"
+																	? "Billing"
+																	: view === "jobs"
+																		? "Work orders"
+																		: view === "vehicles"
+																			? "Vehicle directory"
+																			: view === "staff"
+																				? "Create staff account"
+																				: view === "password"
+																					? admin
+																						? "Email and password"
+																						: "Change password"
+																					: view === "access"
+																						? "Account access"
+																						: customer
+																							? "Your collection"
+																							: "Product inventory")}
 								</h1>
 							</div>
 						)}
@@ -630,7 +681,19 @@ export default function Portal({ kind }: { kind: Kind }) {
 						</p>
 					)}
 					{message && <p role="status">{message}</p>}
-					{view === "reviews" && !customer ? (
+					{headings[view] && !actions.some(([k]) => k === view) ? (
+						<p>This section is unavailable.</p>
+					) : view === "inbox" ? (
+						<Inbox admin={!!admin} />
+					) : view === "settings" && admin ? (
+						<Settings />
+					) : view === "tasks" ? (
+						<Tasks admin={!!admin} />
+					) : view === "quotes" ? (
+						<Quotes />
+					) : view === "referrals" && admin ? (
+						<Referrals financial={!!has("commissions")} />
+					) : view === "reviews" && !customer ? (
 						<Reviews mode={admin ? "admin" : "staff"} />
 					) : view === "myCustomers" &&
 						kind === "staff" &&
@@ -655,7 +718,10 @@ export default function Portal({ kind }: { kind: Kind }) {
 						<Vehicles />
 					) : view === "configure" ? (
 						<>
-							<Configurator canOrder={user.canOrder} />
+							<Configurator
+								features={user?.features}
+								canOrder={user.canOrder}
+							/>
 						</>
 					) : view === "staff" && admin ? (
 						<form

@@ -1,0 +1,206 @@
+.garage .lightStudio {
+	--accent: #edb67a;
+	--ink: #0c1218;
+	color: #f6f3eb;
+}
+.garage .lightStudio:has(.buildGrid) .configTitle {
+	display: none;
+}
+.garage .lightStudio .buildGrid {
+	grid-template-columns: minmax(0, 1.72fr) minmax(365px, 1fr);
+	gap: 16px;
+}
+.garage .lightStudio .panel,
+.garage .lightStudio .model {
+	background: linear-gradient(138deg, #16212a, #0c1117 70%);
+	border-radius: 20px;
+	border-color: #ffffff21;
+	min-width: 0;
+}
+.garage .lightStudio .vehicleControls {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	padding: 0;
+	gap: 12px;
+	background: none;
+	border: none;
+}
+.garage .lightStudio .vehicleControls[data-expanded="false"] > :is(section, p) {
+	display: none;
+}
+.garage .lightStudio .vehicleControls > section {
+	flex: 1 1 280px;
+	margin: 0;
+	padding: 15px;
+}
+.garage .lightStudio .vehicleControls > p {
+	width: 100%;
+	margin: 0;
+}
+.garage .lightStudio .vehicleControls .changeCar {
+	margin-left: auto;
+}
+.garage .lightStudio .vehicleView {
+	background: radial-gradient(ellipse at 50% 46%, #293942, #0a1116 76%);
+	order: 0;
+}
+.garage .lightStudio .vehicleName h2 {
+	font-size: clamp(32px, 4vw, 68px);
+	font-weight: 500;
+}
+.garage .lightStudio .extras {
+	padding: clamp(14px, 1.4vw, 24px);
+}
+.garage .lightStudio .choices button,
+.garage .lightStudio .vehicleControls > button,
+.garage .lightStudio .compareActions button {
+	border-radius: 30px;
+	min-height: 38px;
+}
+.garage .lightStudio .choices button.active,
+.garage .lightStudio .extra.chosen {
+	background: #23373b;
+	border-color: #95c7c1;
+	color: #fff;
+}
+.garage .lightStudio .extra {
+	background: #0b1017;
+	border-radius: 14px;
+}
+.garage .lightStudio .options {
+	max-height: 52svh;
+	overflow: auto;
+}
+.garage .lightStudio .estimateLink {
+	grid-column: 1 / -1;
+	position: sticky;
+	bottom: 10px;
+	background: #f4efe4;
+	color: #111a20;
+	padding: 16px 22px;
+	border-radius: 40px;
+	display: flex;
+	gap: 10px;
+	justify-content: space-between;
+	z-index: 2;
+	font-weight: 650;
+	flex-wrap: wrap;
+}
+.garage .lightStudio .spinOverlay {
+	background: radial-gradient(ellipse at center, #21313d, #060b11 74%);
+	width: 100vw;
+	height: 100dvh;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	border: 0;
+	padding: 18px 0;
+}
+.garage .lightStudio .spinOverlay > div {
+	position: relative;
+	width: min(100%, 100vh);
+}
+.expandedTitle {
+	padding: 10px 66px 16px 20px;
+}
+.expandedTitle small {
+	color: #edb67a;
+	font: 11px monospace;
+	text-transform: uppercase;
+	letter-spacing: 0.17em;
+}
+.garage .lightStudio .returnBuild {
+	display: block;
+	margin: 14px auto;
+	background: #f4efe4;
+	color: #10161b;
+	border-radius: 40px;
+	padding: 12px 24px;
+}
+.compareFrame {
+	position: relative;
+}
+.compareFrame .original,
+.compareFrame .divider {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.compareFrame .divider {
+	width: 2px;
+	background: white;
+	box-shadow: 0 0 8px #000;
+}
+.compareActions,
+.garage .lightStudio .compareActions label {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	padding: 6px;
+	font-size: 13px;
+}
+.garage .lightStudio .compareActions input {
+	width: min(32vw, 200px);
+	padding: 0;
+	accent-color: #efbd80;
+}
+@media (max-width: 960px) {
+	.garage .lightStudio .buildGrid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.garage .lightStudio .options {
+		max-height: none;
+	}
+	.garage .lightStudio .estimateLink {
+		font-size: 13px;
+		padding: 12px 16px;
+	}
+}
+@media print {
+	.garage .lightStudio .estimateLink {
+		display: none;
+	}
+}
+.studio.garage:has(.lightStudio) {
+	--fire: #ebbb81;
+	background:
+		radial-gradient(ellipse at 45% 0%, #14232b, transparent 50%), #080d12;
+}
+.garage
+	.lightStudio
+	:is(
+		.changeCar,
+		.compareActions button,
+		.extra .add button,
+		.estimate > button
+	),
+.garage .lightStudio .choices button[aria-pressed="true"] {
+	background: #f2eee5;
+	color: #10181e;
+	border-color: transparent;
+}
+.garage .lightStudio .choices button[aria-pressed="true"]:hover,
+.garage
+	.lightStudio
+	:is(
+		.changeCar,
+		.compareActions button,
+		.extra .add button,
+		.estimate > button
+	):hover {
+	background: #ebbb81;
+	color: #111;
+}
+.garage .lightStudio input[type="range"] {
+	accent-color: #ebbb81;
+}
+.garage .lightStudio .spinTools .choices button {
+	min-height: 40px;
+}
+.garage .lightStudio .estimate {
+	scroll-margin-top: 80px;
+}

@@ -104,3 +104,20 @@ for (const signal of ["SIGTERM", "SIGINT"])
 		await Promise.all([health.close(), consumer.close(), queue.close()]);
 		await db?.end();
 	});
+
+import { dispatch } from "./showroom";
+const flags = process.env.SHOWROOM_FEATURES?.split(",") ?? [];
+if (db && flags.includes("notifications")) {
+	let sending = false;
+	setInterval(async () => {
+		if (closing || mode() || sending) return;
+		sending = true;
+		try {
+			await dispatch(db, flags);
+		} catch {
+			log.error("Showroom delivery delayed");
+		} finally {
+			sending = false;
+		}
+	}, 1200).unref();
+}

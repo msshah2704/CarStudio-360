@@ -1,0 +1,115 @@
+.studio:has(.customerEntry) {
+	--accent: #edbc82;
+	background:
+		radial-gradient(ellipse at 67% 42%, #12242c, transparent 65%), #060a0d;
+	color: #f5f2ea;
+	min-height: 100svh;
+}
+.studio .customerEntry {
+	grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+	gap: 4vw;
+	align-items: center;
+	min-height: calc(100svh - 165px);
+}
+.studio .customerEntry .scene {
+	display: flex;
+	justify-content: flex-start;
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	background: #04090c;
+	border-radius: 24px;
+	width: 100%;
+	min-height: clamp(490px, 46vw, 790px);
+	padding: clamp(24px, 3vw, 60px);
+}
+.customerEntry .scene:before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: url(/light-study.webp) center 63% / 115% auto no-repeat;
+	mask-image: linear-gradient(transparent 4%, black 36% 78%, transparent 98%);
+}
+.studio .customerEntry small {
+	font: 12px monospace;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: #edbc82;
+}
+.studio .customerEntry :is(h1, h2) {
+	font: 500 clamp(36px, 4vw, 74px) / 1.05 system-ui;
+	letter-spacing: -0.055em;
+	margin: 12px 0;
+}
+.studio .customerEntry .login {
+	padding: 24px 0;
+	min-width: 0;
+}
+.studio .customerEntry .login h1 {
+	font-size: clamp(34px, 3vw, 52px);
+}
+.customerEntry .login p:not([role]) {
+	color: #b8c6cd;
+	line-height: 1.55;
+	margin-bottom: 24px;
+}
+.studio .customerEntry .login input {
+	background: #0c151c;
+	border: 1px solid #38474e;
+	border-radius: 12px;
+	padding: 14px;
+	color: #f5f2ea;
+	width: 100%;
+	min-width: 0;
+}
+.customerEntry .login :focus-visible {
+	outline: 2px solid #edbc82;
+	outline-offset: 3px;
+}
+.studio .customerEntry button[type="submit"] {
+	background: #f4efe4;
+	border-radius: 40px;
+	color: #10181e;
+	margin-top: 24px;
+}
+.studio .customerEntry button[type="submit"]:hover {
+	background: #edbc82;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.customerEntry .scene:before {
+		animation: arrival 1.6s ease-out;
+	}
+	@keyframes arrival {
+		from {
+			transform: scale(1.08);
+			filter: brightness(0.55);
+		}
+		to {
+			transform: scale(1);
+			filter: brightness(1);
+		}
+	}
+}
+@media (max-width: 760px) {
+	.studio .customerEntry {
+		display: block;
+		min-height: 0;
+	}
+	.studio .customerEntry .scene {
+		min-height: 0;
+		height: clamp(130px, 46vw, 225px);
+		border-radius: 16px;
+		background: url(/light-study.webp) center 57% / 108% auto no-repeat;
+	}
+	.customerEntry .scene > *,
+	.customerEntry .scene:before {
+		display: none;
+	}
+	.studio .customerEntry .login {
+		width: min(100%, 460px);
+	}
+	.studio:has(.customerEntry) header {
+		margin-bottom: 12px;
+	}
+}

@@ -6,7 +6,7 @@
 		"dev": "tsx --env-file=../../.env.worker main.ts"
 	},
 	"dependencies": {
-		"bullmq": "5",
+		"bullmq": "6.9.3",
 		"pg": "8",
 		"pino": "10",
 		"@studio/runtime": "workspace:*"

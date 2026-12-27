@@ -1,3 +1,5 @@
+import { showroom } from "./showroom";
+import { enabled, drain } from "./alerts";
 import * as reviews from "./reviews";
 import {
 	invite,
@@ -151,11 +153,15 @@ function authorized(
 		const u = (
 			await c.query<Identity>(
 				identity +
-					` join login_session l on l.member=m.id where l.digest=$1 and s.active and m.active and (not r.privileged or l.mfa) and l.expires>now() and l.touched>now()-interval '30 minutes' for update of l`,
-				[key],
+					` join login_session l on l.member=m.id where l.digest=$1 and s.active and m.active and (not r.privileged or l.mfa) and (not $2::boolean or l.mfa or not exists(select 1 from role_permission where role_id=r.id and code='accounts.manage')) and l.expires>now() and l.touched>now()-interval '30 minutes' for update of l`,
+				[key, secure],
 			)
 		).rows[0];
-		if (!u) throw new UnauthorizedException();
+		if (
+			!u ||
+			(secure && u.permissions.includes("accounts.manage") && !u.factor)
+		)
+			throw new UnauthorizedException();
 		if (!u.permissions.includes(permission)) throw new ForbiddenException();
 		await scope(c, u);
 		await c.query("update login_session set touched=now() where digest=$1", [
@@ -303,8 +309,7 @@ class Api {
 			console.info(
 				JSON.stringify({
 					event: "customer.invoices.read",
-					account: u.id,
-					branch: u.branch,
+					requestId: req.headers["x-request-id"],
 					count: result.rowCount,
 				}),
 			);
@@ -315,6 +320,21 @@ class Api {
 		return authorized(req, "workspace.read", (c, u) => {
 			if (u.role === "Customer") throw new ForbiddenException();
 			return staffCustomers(c, u);
+		});
+	}
+	@Get("showroom/:section") showroomRead(
+		@Req() req: Submission & { params: { section: string } },
+	) {
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return showroom(c, u, req.params.section);
+		});
+	}
+	@Post("showroom") showroomWrite(@Req() req: Submission) {
+		check(req);
+		return authorized(req, "workspace.read", async (c, u) => {
+			await scope(c, u);
+			return showroom(c, u, "write", req.body);
 		});
 	}
 	@Get("operations") operations(@Req() req: Submission) {
@@ -526,7 +546,11 @@ class Api {
 				rows.length !== 1
 			)
 				throw new UnauthorizedException();
-			if (u.privileged || u.factor) {
+			if (
+				u.privileged ||
+				u.factor ||
+				(secure && u.permissions.includes("accounts.manage"))
+			) {
 				if (!otp || !u.factor) throw new UnauthorizedException();
 				const timestamp = Date.now(),
 					delta = factor(u.factor).validate({
@@ -564,6 +588,7 @@ class Api {
 			showroom: u.showroom,
 			permissions: u.permissions,
 			canOrder: await orderAccess(c, u),
+			features: (process.env.SHOWROOM_FEATURES ?? "").split(","),
 		}));
 	}
 	@Get("team")
@@ -654,5 +679,19 @@ async function start() {
 	app.useBodyParser("json", { limit: "100kb" });
 	protect(app, "identity", db);
 	await listen(app, "identity");
+	if (enabled("notifications")) {
+		let active = false;
+		setInterval(async () => {
+			if (active) return;
+			active = true;
+			try {
+				await transaction(drain);
+			} catch {
+				console.warn("Notification fanout delayed");
+			} finally {
+				active = false;
+			}
+		}, 3000).unref();
+	}
 }
 start();

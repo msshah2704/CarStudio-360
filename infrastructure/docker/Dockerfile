@@ -31,5 +31,6 @@ WORKDIR /studio
 COPY --from=build /studio/node_modules ./node_modules
 COPY --from=build /studio/apps/${SERVICE} ./apps/${SERVICE}
 COPY --from=build /studio/packages ./packages
+COPY infrastructure/production/preflight.mjs ./infrastructure/production/preflight.mjs
 USER node
-CMD ["sh","-c","cd apps/$SERVICE && if [ $SERVICE = web ]; then exec node ../../node_modules/next/dist/bin/next start -H 0.0.0.0; elif [ $SERVICE = worker ]; then exec node dist/apps/worker/main.js; else exec node dist/apps/$SERVICE/main.js; fi"]
+CMD ["sh","-c","node infrastructure/production/preflight.mjs && cd apps/$SERVICE && if [ $SERVICE = web ]; then exec node ../../node_modules/next/dist/bin/next start -H 0.0.0.0; elif [ $SERVICE = worker ]; then exec node dist/apps/worker/main.js; else exec node dist/apps/$SERVICE/main.js; fi"]

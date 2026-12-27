@@ -144,7 +144,7 @@ try {
 	await expect(page.getByText("No invoices yet.")).toBeVisible();
 	outage = false;
 	await page.goto("/showroom");
-	await expect(page.getByText("Vehicle Configurator")).toBeVisible();
+	await expect(page.getByText("Choose your car.")).toBeVisible();
 	await expect(page.getByText(/My invoices/)).toHaveCount(0);
 	role = "Administrator";
 	await page.goto("/admin?section=reviews");

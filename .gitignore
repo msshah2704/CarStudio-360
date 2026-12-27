@@ -12,3 +12,10 @@ test-results/
 packages/db/generated/
 .local/
 *.dump
+*.pem
+*.key
+*.p12
+*.pfx
+*.har
+*.sql.gz
+.pnpm-store/

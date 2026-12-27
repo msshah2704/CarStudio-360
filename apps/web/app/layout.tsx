@@ -1,5 +1,7 @@
 import "./style.css";
+import "./showroom.css";
 import { BrandHead } from "./branding";
+export const dynamic = "force-dynamic";
 export const metadata = { title: "CarStudio 360 · Showroom" };
 export default function Root({ children }: { children: React.ReactNode }) {
 	return (
