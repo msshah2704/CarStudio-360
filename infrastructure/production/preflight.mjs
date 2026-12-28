@@ -59,7 +59,13 @@ export function validate(e) {
 		);
 	}
 	if (service === "web")
-		requireSetting(e.GATEWAY_URL === "http://gateway:3100", "internal gateway");
+		requireSetting(
+			e.GATEWAY_URL ===
+				(e.DEMO_HOST === "render"
+					? "http://127.0.0.1:3100"
+					: "http://gateway:3100"),
+			"internal gateway",
+		);
 	if (service === "gateway")
 		for (const [name, port] of [
 			["identity", 3101],
@@ -67,7 +73,11 @@ export function validate(e) {
 			["inventory", 3103],
 		])
 			requireSetting(
-				e[name.toUpperCase() + "_URL"] === "http://" + name + ":" + port,
+				e[name.toUpperCase() + "_URL"] ===
+					"http://" +
+						(e.DEMO_HOST === "render" ? "127.0.0.1" : name) +
+						":" +
+						port,
 				"internal upstream",
 			);
 	if (["web", "gateway"].includes(service))
