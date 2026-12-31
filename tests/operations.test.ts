@@ -366,11 +366,29 @@ it("validates logo content, checks branding versions and audits the change", asy
 	).rejects.toThrow();
 	await expect(saveBrand(c, u, { ...brand, version: 1 })).rejects.toThrow();
 	expect(writes).toHaveLength(0);
+	await expect(
+		saveBrand(c, u, { ...brand, logoSize: "huge" }),
+	).rejects.toThrow();
+	await expect(
+		saveBrand(c, u, { ...brand, showName: "false" }),
+	).rejects.toThrow();
 	await expect(saveBrand(c, u, brand)).resolves.toEqual({
 		...brand,
 		version: 1,
 	});
 	expect(writes[1]).toEqual(["org", "branch", "admin", "branding.update"]);
+	for (const logoSize of [23, 161, 44.5])
+		await expect(saveBrand(c, u, { ...brand, logoSize })).rejects.toThrow();
+	const display = {
+		name: "",
+		logo: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+		logoSize: 94,
+		showName: false,
+	};
+	expect(await saveBrand(c, u, { ...brand, ...display })).toMatchObject(
+		display,
+	);
+	expect(writes[2][2]).toMatchObject(display);
 });
 
 it("assigns multiple active workers without sharing revenue or changing a completed team", async () => {

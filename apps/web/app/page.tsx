@@ -1,8 +1,11 @@
 "use client";
-import { ArrowUpRight, MapPin, Menu, Plus, X } from "lucide-react";
+import { ArrowUpRight, MapPin, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Wordmark } from "./branding";
+import { LightStudy } from "./light-study";
+import { PublicHeader } from "./public-header";
+import { Reviews } from "./reviews";
 import { api } from "./studio-api";
 import {
 	ContactLinks,
@@ -11,9 +14,6 @@ import {
 	sampleContact,
 } from "./studio-info";
 import { useBrand } from "./studio-name";
-import "./home.css";
-import { LightStudy } from "./light-study";
-import { Reviews } from "./reviews";
 
 const services = [
 	["Alloy wheels", "100% 100%", "Compare designs and finishes for your model."],
@@ -49,10 +49,57 @@ const stories = [
 		"Check the quantity for each product, especially wheels. Download the configuration PDF, then make a second version with different choices. Bring both to the studio to compare availability, installation and final prices.",
 	],
 ];
+// One attempt per document. Returning via client navigation must stay silent.
+let ignitionAttempted = false;
+
+function useIgnitionSound() {
+	useEffect(() => {
+		const [navigation] = performance.getEntriesByType("navigation");
+		if (
+			ignitionAttempted ||
+			(navigation && new URL(navigation.name).pathname !== "/")
+		)
+			return;
+
+		let sound: HTMLAudioElement | undefined;
+		let deadline: number;
+		const frame = requestAnimationFrame(() => {
+			if (document.hidden || location.pathname !== "/") return;
+			ignitionAttempted = true;
+			sound = new Audio("/study/ignition.mp3?v=2");
+			// Keep playback within the opening reveal, even on a slow connection.
+			deadline = window.setTimeout(stop, 4000);
+			void sound.play().then(
+				() => clearTimeout(deadline),
+				(error: DOMException) => {
+					clearTimeout(deadline);
+					if (error.name !== "AbortError")
+						console.info("Homepage engine audio unavailable", error.name);
+				},
+			);
+		});
+		function stop() {
+			clearTimeout(deadline);
+			cancelAnimationFrame(frame);
+			sound?.pause();
+		}
+		function onVisibilityChange() {
+			if (document.hidden) stop();
+		}
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		window.addEventListener("pagehide", stop);
+		return () => {
+			stop();
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			window.removeEventListener("pagehide", stop);
+		};
+	}, []);
+}
+
 export default function Home() {
+	useIgnitionSound();
 	const brand = useBrand();
 	const [live, set] = useState<Live>([]),
-		[menu, toggle] = useState(false),
 		[dashboard, setDashboard] = useState<
 			"admin" | "staff" | "customer" | null
 		>();
@@ -101,57 +148,7 @@ export default function Home() {
 			: "");
 	return (
 		<div className="homeSite" id="top">
-			<header>
-				<div className="homeWrap homeNav">
-					<Link href="/" aria-label={brand.name + " home"}>
-						<Wordmark />
-					</Link>
-					<nav id="homeMenu" aria-label="Main menu" data-open={menu}>
-						{Object.entries({
-							"/showroom": "Showroom",
-							"#services": "Services",
-							"/gallery": "Gallery",
-							"/reviews": "Reviews",
-							"#blog": "Blog",
-							"#contact": "Contact us",
-						}).map(([href, title]) => (
-							<Link key={href} href={href} onClick={() => toggle(false)}>
-								{title}
-							</Link>
-						))}
-					</nav>
-					<div className="homeAccount">
-						{dashboard === undefined ? null : dashboard ? (
-							<Link className="homeCta" href={`/${dashboard}`}>
-								{dashboard === "customer" ? (
-									"My account"
-								) : (
-									<>
-										{dashboard === "admin" ? "Admin" : "Staff"}
-										<span className="dashboardSuffix"> dashboard</span>
-									</>
-								)}
-							</Link>
-						) : (
-							<>
-								<Link href="/customer">Sign in</Link>
-								<Link className="homeCta" href="/customer?create=1">
-									Sign up <ArrowUpRight size={16} />
-								</Link>
-							</>
-						)}
-						<button
-							type="button"
-							aria-expanded={menu}
-							aria-controls="homeMenu"
-							aria-label="Menu"
-							onClick={() => toggle(!menu)}
-						>
-							{menu ? <X /> : <Menu />}
-						</button>
-					</div>
-				</div>
-			</header>
+			<PublicHeader dashboard={dashboard} />
 			<main>
 				<div>
 					<LightStudy />

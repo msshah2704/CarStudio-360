@@ -1,9 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 import { api } from "./studio-api";
-export const defaults = { name: "CarStudio 360", logo: "", version: 0 };
-export type Brand = typeof defaults;
-let current = defaults,
+import { type Brand, defaults, displayBrand, pendingBrand } from "./brand-data";
+export { type Brand, defaults } from "./brand-data";
+export const InitialBrand = createContext<Brand>(pendingBrand);
+let current: Brand = defaults,
 	revision = 0;
+let initialized = false;
 let mark: HTMLImageElement | undefined;
 const listeners = new Set<() => void>();
 function subscribe(fn: () => void) {
@@ -12,11 +14,12 @@ function subscribe(fn: () => void) {
 		listeners.delete(fn);
 	};
 }
-export function useBrand() {
+export function useBrand(): Brand {
+	const initial = useContext(InitialBrand);
 	return useSyncExternalStore(
 		subscribe,
-		() => current,
-		() => defaults,
+		() => (initialized ? current : initial),
+		() => initial,
 	);
 }
 export function studioName(value?: string) {
@@ -44,7 +47,8 @@ export async function refreshBrand(saved?: Brand) {
 		}
 	}
 	if (ticket !== revision) return;
-	current = next;
+	current = displayBrand(next);
+	initialized = true;
 	mark = image;
 	for (const fn of listeners) fn();
 }

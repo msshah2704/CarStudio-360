@@ -100,3 +100,66 @@
 .card input {
 	margin-bottom: 10px;
 }
+.catalog header {
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 16px;
+	margin-bottom: 24px;
+}
+.catalog .catalogTitle {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-bottom: 12px;
+}
+.catalog .tools {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	padding: var(--space-4);
+	border-radius: var(--panel-radius);
+	gap: 12px;
+}
+.catalog .tools label {
+	min-width: min(100%, 220px);
+}
+.catalog .tools input {
+	min-width: 0;
+}
+.catalog .tools select {
+	max-width: 100%;
+	min-width: 0;
+}
+.catalog .cards {
+	grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+	gap: var(--gap);
+}
+.catalog .cards > .card {
+	margin: 0;
+	box-shadow: var(--shadow);
+	padding: var(--panel-padding);
+	background: var(--surface);
+}
+.catalog :is(button, select, summary) {
+	min-height: var(--control);
+}
+@media (max-width: 767px) {
+	.catalog nav {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+	}
+	.catalog nav button {
+		width: 100%;
+		padding: 8px;
+	}
+	.catalog .tools {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.catalog .tools > * {
+		width: 100%;
+	}
+	.catalog header > a {
+		order: 3;
+		width: 100%;
+		padding-block: 10px;
+	}
+}

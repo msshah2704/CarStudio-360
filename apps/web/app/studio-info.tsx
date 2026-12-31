@@ -1,3 +1,11 @@
+import {
+	Phone,
+	Mail,
+	MessageCircle,
+	MapPin,
+	Clock,
+	Maximize2,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -102,16 +110,18 @@ export function ContactLinks({ contact: d }: { contact?: Content }) {
 		<div className="choices contacts">
 			{[...new Set([d.mobile, d.secondary])].filter(Boolean).map((n) => (
 				<a key={n} href={`tel:${n}`}>
+					<Phone aria-hidden="true" size={16} />
 					{n}
 				</a>
 			))}
 			{d.whatsapp && (
 				<a href={`https://wa.me/${d.whatsapp.replace(/\D/g, "")}`}>
-					WhatsApp ↗
+					<MessageCircle aria-hidden="true" size={16} /> WhatsApp ↗
 				</a>
 			)}
 			{[...new Set([d.email, d.alternate])].filter(Boolean).map((n) => (
 				<a key={n} href={`mailto:${n}`}>
+					<Mail aria-hidden="true" size={16} />
 					{n}
 				</a>
 			))}
@@ -232,7 +242,9 @@ export function StudioInfo({
 										view(true);
 										modal.current?.showModal();
 									}}
-								/>
+								>
+									<Maximize2 aria-hidden="true" size={17} />
+								</button>
 							)}
 						</div>
 					))}
@@ -337,12 +349,17 @@ export function StudioInfo({
 				{d ? (
 					<>
 						<ContactLinks contact={d} />
-						{!preview && d.address && <h2>Visit the studio</h2>}
+						{!preview && d.address && (
+							<h2>
+								<MapPin aria-hidden="true" size={19} />
+								Visit the studio
+							</h2>
+						)}
 						<p>{d.address}</p>
 						<p>
 							{!preview && d.hours && (
 								<strong>
-									Opening hours
+									<Clock aria-hidden="true" size={17} /> Opening hours
 									<br />
 								</strong>
 							)}

@@ -78,9 +78,13 @@ export async function saveBrand(c: PoolClient, u: User, body: unknown) {
 			name: z
 				.string()
 				.trim()
-				.min(1)
 				.max(48)
-				.regex(/^[^\p{Cc}]+$/u),
+				.regex(/^[^\p{Cc}]*$/u)
+				.default(""),
+			logoSize: z
+				.union([z.int().min(24).max(160), z.enum(["standard", "large"])])
+				.optional(),
+			showName: z.boolean().optional(),
 			logo: z
 				.string()
 				.max(88000)
@@ -88,7 +92,9 @@ export async function saveBrand(c: PoolClient, u: User, body: unknown) {
 		})
 		.safeParse(body);
 	if (!parsed.success) throw new BadRequestException();
-	const { version, name, logo } = parsed.data;
+	const { version, ...brand } = parsed.data;
+	const { logo } = brand;
+	if (!brand.name && !logo) throw new BadRequestException();
 	if (logo) {
 		const b = Buffer.from(logo, "base64");
 		guard(
@@ -107,10 +113,10 @@ export async function saveBrand(c: PoolClient, u: User, body: unknown) {
 	if (current.version !== version) throw new ConflictException();
 	await c.query(
 		"insert into identity_service.content(org,branch,id,draft,published) values($1,$2,'branding',$3,$3) on conflict(org,branch,id) do update set draft=excluded.draft,published=excluded.published,version=identity_service.content.version+1",
-		[u.org, u.branch, { name, logo }],
+		[u.org, u.branch, brand],
 	);
 	await audit(c, u, "branding.update");
-	return { name, logo, version: version + 1 };
+	return { ...brand, version: version + 1 };
 }
 export async function publicSite(c: PoolClient) {
 	if (!(await publicScope(c))) return [];

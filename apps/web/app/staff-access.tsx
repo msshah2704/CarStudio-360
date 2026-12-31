@@ -85,7 +85,7 @@ export default function Page() {
 			</FeatureBoundary>
 		);
 	return (
-		<main>
+		<main className="staffAccess">
 			<section>
 				<Wordmark />
 				<div className="drawing" aria-hidden="true">

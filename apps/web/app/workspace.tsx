@@ -21,6 +21,51 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 
+const context: Record<string, string> = {
+	overview: "Track work, invoices and payments for the selected dates.",
+	customers: "Review customer details, vehicles and balances.",
+	myCustomers: "Find customers assigned to you.",
+	jobs: "Track work orders, assignments and installation progress.",
+	billing: "Review pending work, invoices and payments.",
+	products: "Find products by category and check availability.",
+	vehicles: "Manage brands, models and variants for the configurator.",
+	staff: "Create a staff login and assign the appropriate role.",
+	access: "Manage access to the studio.",
+	employees: "Review your team and their contact details.",
+	password: "Update the sign-in details for your account.",
+	branding: "Set the logo and identity used across the studio.",
+	website: "Edit and preview the content customers see.",
+	reviews: "Review feedback on completed work.",
+	referrals: "Track partners and referred customers.",
+	tasks: "Check assignments and progress on workshop tasks.",
+	quotes: "Review estimates and quotation status.",
+	inbox: "Check recent updates from the studio.",
+	settings: "Choose which events trigger notifications.",
+};
+export function WorkspaceTitle({
+	view,
+	studio,
+	children,
+}: {
+	view: string;
+	studio: string;
+	children: ReactNode;
+}) {
+	const Icon = icons[view] ?? LayoutDashboard;
+	return (
+		<div className="sectionTitle">
+			<span className="sectionMark">
+				<Icon aria-hidden="true" />
+			</span>
+			<div>
+				<small>{studio}</small>
+				<h1>{children}</h1>
+				{context[view] && <p>{context[view]}</p>}
+			</div>
+		</div>
+	);
+}
+
 const groups = [
 	[
 		"Workspace",
@@ -126,7 +171,7 @@ export function Workspace({
 		</nav>
 	);
 	return (
-		<div className="workspace" data-compact={compact}>
+		<div className="workspace" data-compact={compact} data-section={view}>
 			<aside className="workspaceRail">
 				<button
 					className="railToggle"

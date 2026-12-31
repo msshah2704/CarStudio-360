@@ -275,3 +275,164 @@
 		transform: scale(1.04);
 	}
 }
+.studio.garage[data-collection] {
+	--accent: var(--highlight);
+}
+.studio.garage[data-collection] :is(.collectionCover, .story) h1 {
+	font-size: var(--display);
+	font-weight: 650;
+	letter-spacing: -0.048em;
+}
+.studio[data-collection] .collectionCover {
+	background:
+		linear-gradient(90deg, #0a141c 24%, #081019c9 48%, transparent),
+		var(--cover-image) right center / cover;
+	padding: clamp(28px, 4vw, 72px);
+}
+.studio[data-collection="gallery"] {
+	--cover-image: url(/garage.png);
+}
+.studio[data-collection="reviews"] {
+	--cover-image: url(/hero.png);
+}
+.studio[data-collection] .collectionCover p {
+	max-width: 45%;
+	color: #dee5eb;
+	margin-bottom: 0;
+}
+.studio[data-collection] .studioLinks {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--gap);
+	margin-block: var(--space-8);
+}
+.studioLinks a {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	padding: var(--panel-padding);
+	border-radius: var(--panel-radius);
+	border: 1px solid var(--edge);
+	background: var(--sheet);
+	color: var(--paper);
+}
+.studioLinks a:hover {
+	border-color: var(--highlight);
+	background: #172530;
+}
+.studioLinks a > svg {
+	color: var(--highlight);
+	width: 22px;
+}
+.studioLinks a > svg:last-child {
+	margin-left: auto;
+	width: 18px;
+}
+.studioLinks a span span {
+	display: block;
+	font-size: 14px;
+	color: var(--muted);
+	line-height: 1.45;
+	margin-top: 4px;
+}
+.studio[data-collection] .model .openPhoto {
+	display: flex;
+	align-items: flex-start;
+	justify-content: flex-end;
+	margin: 0;
+	padding: 12px;
+}
+.studio[data-collection] .model .openPhoto svg {
+	border-radius: 50%;
+	background: #091017db;
+	padding: 9px;
+	width: 36px;
+	height: 36px;
+	color: white;
+}
+.studio[data-collection] .model .openPhoto:hover svg {
+	background: var(--paper);
+	color: var(--canvas);
+}
+.studio[data-collection] .model:focus-within {
+	outline: 2px solid var(--highlight);
+}
+.studio[data-collection] .studioContact :is(h2, strong) svg {
+	display: inline;
+	vertical-align: middle;
+	color: var(--highlight);
+	margin-right: 8px;
+}
+.studio[data-collection] .studioContact h2 {
+	font-size: clamp(20px, 1.6vw, 26px);
+	margin: 24px 0 8px;
+}
+.studio[data-collection] .studioContact .contacts {
+	display: grid;
+	gap: 8px;
+}
+.studio[data-collection] .studioContact .contacts a {
+	background: #070d1366;
+	border: 1px solid var(--edge);
+	padding: 8px 12px;
+	border-radius: var(--radius);
+}
+.studio .contacts a,
+.homeSite .contacts a {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+.studio .contacts a:hover,
+.homeSite .contacts a:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.studio.garage[data-collection] .collectionViewer {
+	max-height: calc(100dvh - 32px);
+	padding: var(--panel-padding);
+	overscroll-behavior: contain;
+}
+.studio.garage[data-collection] .collectionViewer .photo {
+	max-height: 56dvh;
+}
+.studio[data-collection] .siteFoot {
+	border-top: 1px solid var(--edge);
+	padding-block: 24px;
+}
+@media (max-width: 1023px) {
+	.studio[data-collection] .studioLinks {
+		grid-template-columns: 1fr;
+		gap: 8px;
+	}
+	.studioLinks a {
+		padding: 12px 16px;
+	}
+	.studio[data-collection] .studioContact:has(iframe) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.studio[data-collection] .studioContact iframe {
+		min-height: clamp(220px, 44vw, 380px);
+	}
+}
+@media (max-width: 767px) {
+	.studio[data-collection] .collectionCover {
+		background:
+			linear-gradient(0deg, #081018ef, #08101866),
+			var(--cover-image) center / cover;
+		padding: clamp(20px, 6vw, 36px);
+	}
+	.studio[data-collection] .collectionCover p {
+		max-width: 100%;
+	}
+	.studio[data-collection] .studioLinks {
+		margin-block: 20px;
+	}
+	.studio[data-collection] .models {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+		gap: 12px;
+	}
+}

@@ -213,9 +213,10 @@ function Directory({
 	};
 	const columns = staff ? employeeColumns : customerColumns;
 	const keys = Object.keys(columns) as Col[];
-	const visibleKeys: Col[] =
-		staff || expanded
-			? keys
+	const visibleKeys: Col[] = expanded
+		? keys
+		: staff
+			? ["name", "code", "designation", "assigned", "completed", "status"]
 			: ["name", "mobile", "visits", "bills", "received", "balance"];
 	const names = columns as Record<Col, string>;
 	const facets: Col[] = staff
@@ -404,23 +405,23 @@ function Directory({
 				<p role="alert">Cannot refresh directory. Retry your search.</p>
 			)}
 
-			{!staff && (
-				<div className="directoryBar">
-					<h3>Customer directory · {count}</h3>
-					<button
-						type="button"
-						className="quiet"
-						aria-pressed={expanded}
-						onClick={() => expand(!expanded)}
-					>
-						{expanded ? "Compact view" : "All columns"}
-					</button>
-				</div>
-			)}
+			<div className="directoryBar">
+				<h3>
+					{staff ? "Employee" : "Customer"} directory · {count}
+				</h3>
+				<button
+					type="button"
+					className="quiet"
+					aria-pressed={expanded}
+					onClick={() => expand(!expanded)}
+				>
+					{expanded ? "Compact view" : "All columns"}
+				</button>
+			</div>
 			<section
 				aria-busy={pending}
 				className="scrollTable"
-				data-compact={!staff && !expanded}
+				data-compact={!expanded}
 				aria-label={staff ? "Employee directory" : "Customer directory"}
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: support keyboard scrolling in wide tables.
 				tabIndex={0}

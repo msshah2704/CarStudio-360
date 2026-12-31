@@ -453,7 +453,7 @@
 		white-space: normal;
 	}
 }
-@container content (max-width: 650px) {
+@container content (max-width: 800px) {
 	.garage .ops .scrollTable[data-compact="true"] {
 		max-height: none;
 		overflow: visible;
@@ -501,5 +501,10 @@
 		border-radius: 9px;
 		white-space: normal;
 		overflow-wrap: anywhere;
+	}
+}
+@container content (min-width: 651px) and (max-width: 800px) {
+	.garage .ops .scrollTable[data-compact="true"] tbody tr {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 }

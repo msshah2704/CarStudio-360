@@ -55,7 +55,7 @@
 .homeSite summary:hover {
 	color: var(--accent);
 }
-.homeAccount button {
+.homeAccount > button {
 	display: none;
 }
 .homeSite .homeCta {
@@ -208,7 +208,7 @@
 	filter: brightness(1.17);
 }
 @media (max-width: 1000px) {
-	.homeAccount button {
+	.homeAccount > button {
 		display: flex;
 		width: auto;
 		background: none;
@@ -289,4 +289,49 @@
 .homeSite main {
 	display: block;
 	min-height: 0;
+}
+.homeSite .homeBlock {
+	padding-block: clamp(36px, 5vw, 88px);
+}
+.homeSite .homeBlock h2 {
+	font-size: clamp(30px, 3.2vw, 56px);
+	text-wrap: balance;
+}
+.homeSite .homeGrid {
+	gap: var(--gap);
+}
+.homeSite .homeGrid a {
+	min-width: 0;
+}
+.homeSite .homeGrid a:hover h3 {
+	color: var(--highlight);
+}
+.homeSite .homeSplit > * {
+	min-width: 0;
+}
+.homeSite .homeSplit summary {
+	min-height: 44px;
+}
+.homeSite footer a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+@media (min-width: 600px) and (max-width: 1023px) {
+	.homeSite .homeGrid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 767px) {
+	.homeSite .homeSplit {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.homeSite iframe {
+		min-height: clamp(220px, 60vw, 340px);
+	}
+	.homeSite .contacts {
+		flex-direction: column;
+		gap: 4px;
+		align-items: flex-start;
+	}
 }

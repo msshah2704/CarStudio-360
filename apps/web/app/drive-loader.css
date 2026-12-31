@@ -1,0 +1,125 @@
+.routePending {
+	position: fixed;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.driveLoader {
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	pointer-events: none;
+	background: radial-gradient(ellipse at center, #12212b, #070b10 65%);
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity 280ms ease 190ms,
+		visibility 0s 480ms;
+}
+.driveTrack {
+	position: relative;
+	width: 132px;
+}
+.driveTrack::after {
+	content: "";
+	position: absolute;
+	left: -40%;
+	width: 180%;
+	height: 1px;
+	bottom: 3px;
+	background: linear-gradient(90deg, transparent, #bddeee77, transparent);
+}
+.driveCar {
+	position: relative;
+	transform: translateX(calc(50vw + 100%));
+	transition: transform 330ms cubic-bezier(0.55, 0, 0.9, 0.54);
+}
+.driveCar svg {
+	display: block;
+	width: 100%;
+}
+.driveSmoke {
+	position: absolute;
+	bottom: 4px;
+	left: 6%;
+	width: 54px;
+	height: 28px;
+	opacity: 0;
+	transform: translate(15vw, -18px) scale(4, 2);
+	transition:
+		transform 460ms ease-out,
+		opacity 380ms ease-in 50ms;
+	filter: blur(5px);
+}
+.driveSmoke span {
+	position: absolute;
+	inset: 25% 0 0;
+	border-radius: 50%;
+	background: #b7c9d680;
+}
+.driveSmoke span:nth-child(2) {
+	inset: 0 36% 12% -25%;
+}
+.driveSmoke span:last-child {
+	inset: 40% -45% 0 42%;
+}
+body:has(.routePending:not([hidden] *)) .driveLoader {
+	visibility: visible;
+	opacity: 1;
+	transition: none;
+}
+body:has(.routePending:not([hidden] *)) .driveCar {
+	transform: none;
+	transition: none;
+}
+body:has(.routePending:not([hidden] *)) .driveSmoke {
+	opacity: 0.55;
+	transform: translateX(-95%) scale(0.7);
+	transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	body:has(.routePending:not([hidden] *)) .driveLoader .driveWheel {
+		animation: driveSpin 0.42s linear infinite;
+	}
+	body:has(.routePending:not([hidden] *)) .driveLoader .driveCar svg {
+		animation: driveBounce 0.32s ease-in-out infinite alternate;
+	}
+	body:has(.routePending:not([hidden] *)) .driveLoader .driveTrack::after {
+		animation: driveRoad 0.44s linear infinite;
+		background: repeating-linear-gradient(
+			90deg,
+			#dfefff80 0 22px,
+			transparent 22px 42px
+		);
+		mask-image: linear-gradient(90deg, transparent, #000, transparent);
+	}
+}
+@keyframes driveSpin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes driveBounce {
+	to {
+		transform: translateY(-1.5px);
+	}
+}
+@keyframes driveRoad {
+	to {
+		background-position: -84px 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.driveLoader,
+	.driveCar {
+		transform: none;
+		transition: none;
+	}
+	.driveSmoke {
+		display: none;
+	}
+}

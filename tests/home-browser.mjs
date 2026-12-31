@@ -20,14 +20,15 @@ try {
 			"href",
 			"/customer",
 		);
-		await expect(page.getByText("Sign up", { exact: true })).toHaveAttribute(
+		await expect(page.locator(".homeAccount a[href*=create]")).toHaveAttribute(
 			"href",
 			"/customer?create=1",
 		);
 		await page.screenshot({ path: "/tmp/studio-home-" + width + ".png" });
 		if (width === 390) await page.getByLabel("Menu", { exact: true }).click();
+		await page.locator("header summary").click();
 		await page.getByText("Blog", { exact: true }).click();
-		await page.locator("summary").first().click();
+		await page.locator("#blog summary").first().click();
 		await expect(page.locator("details[open] p").first()).toBeVisible();
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
@@ -57,7 +58,8 @@ try {
 	await expect(page.locator("#contact")).not.toContainText(
 		"Sample contact details",
 	);
-	await page.getByText("Sign up", { exact: true }).click();
+	await page.getByLabel("Menu", { exact: true }).click();
+	await page.getByRole("link", { name: "Sign up", exact: true }).click();
 	await expect(page.locator("body")).toContainText(/invite|invitation/i);
 	for (const path of ["/admin", "/staff", "/customer"]) {
 		await page.goto(path);
