@@ -1,0 +1,26 @@
+name: Demo availability
+on:
+  schedule:
+    # Offset from the busy start of the hour. GitHub can delay scheduled jobs.
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: demo-availability
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public site and live gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://carstudio-360.pages.dev
+          # Hosted gateway returns this public flag without querying the database.
+          curl --fail --silent --show-error --max-time 85 --retry 1 --retry-max-time 95 \
+            -H 'Accept: application/json' "$base/api/v1/auth/owner" | jq -e '.available == false'
+          curl --fail --silent --show-error --max-time 20 -H 'Accept: text/html' \
+            "$base/" -o "$RUNNER_TEMP/home.html"
+          grep -q 'studyBar' "$RUNNER_TEMP/home.html"
