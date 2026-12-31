@@ -1,4 +1,4 @@
-# CarStudio 360 launch guide
+# MonsterTheCarWorld launch guide
 
 **Review only.** Use a new private database after the hackathon. No live infrastructure is configured. Never launch from root compose.yaml, which explicitly selects local mode, or from the earlier RC1 archive.
 

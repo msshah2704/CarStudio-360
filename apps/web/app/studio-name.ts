@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./studio-api";
-export const defaults = { name: "CarStudio 360", logo: "", version: 0 };
+export const defaults = { name: "MonsterTheCarWorld", logo: "", version: 0 };
 export type Brand = typeof defaults;
 let current = defaults,
 	revision = 0;

@@ -190,7 +190,7 @@ it("keeps issued pay independent of later salary edits", async () => {
 	const text = documentText(slip, [
 		{ kind: "paid", reference: slip.id, day: slip.day, id: "payment" },
 	]);
-	expect(text).toContain("CarStudio 360");
+	expect(text).toContain("MonsterTheCarWorld");
 	expect(text).not.toContain("North Studio");
 	expect(text).toContain("Net pay  ₹35,000.00");
 	expect(text).toContain("Paid");

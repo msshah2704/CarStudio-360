@@ -15,10 +15,8 @@ function download(name: string, content: string) {
 	a.href = URL.createObjectURL(
 		new Blob([content], { type: "text/csv;charset=utf-8" }),
 	);
-	a.download =
-		name.replace(/^CarStudio/, () =>
-			studioName().replace(/[^\p{L}\p{N}-]+/gu, "-"),
-		) + ".csv";
+	const prefix = studioName().replace(/[^\p{L}\p{N}-]+/gu, "-");
+	a.download = `${prefix}-${name}.csv`;
 	a.click();
 	setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -119,7 +117,7 @@ export function VehicleTransfer({
 					onClick={() =>
 						run(async () =>
 							download(
-								`CarStudio-${inventory ? "inventory" : "vehicles"}-${new Date().toISOString().slice(0, 10)}`,
+								`${inventory ? "inventory" : "vehicles"}-${new Date().toISOString().slice(0, 10)}`,
 								inventory
 									? inventoryCsv(
 											(await api("catalogue")).rows,
@@ -138,10 +136,10 @@ export function VehicleTransfer({
 					onClick={() =>
 						inventory
 							? download(
-									"CarStudio-inventory-template",
+									"inventory-template",
 									inventoryTemplate(rows),
 								)
-							: download("CarStudio-template", vehicleCsv([]))
+							: download("template", vehicleCsv([]))
 					}
 				>
 					Download template

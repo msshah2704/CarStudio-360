@@ -65,7 +65,7 @@ try {
 	mkdirSync(".local", { recursive: true });
 	writeFileSync(
 		".local/admin-login.txt",
-		`CarStudio 360 · http://localhost:3000/admin
+		`MonsterTheCarWorld · http://localhost:3000/admin
 Email: ${email}
 Password: ${password}
 

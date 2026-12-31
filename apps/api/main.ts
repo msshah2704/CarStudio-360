@@ -277,7 +277,7 @@ async function start() {
 			app,
 			SwaggerModule.createDocument(
 				app,
-				new DocumentBuilder().setTitle("CarStudio").setVersion("1").build(),
+				new DocumentBuilder().setTitle("MonsterTheCarWorld").setVersion("1").build(),
 			),
 		);
 	await app.listen(3100, "127.0.0.1");

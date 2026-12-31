@@ -38,12 +38,6 @@ export function BrandHead() {
 export function Wordmark({ preview }: { preview?: Brand }) {
 	const live = useBrand(),
 		b = preview ?? live;
-	if (!b.logo && b.name === defaults.name)
-		return (
-			<strong>
-				<i /> CarStudio <em>360</em>
-			</strong>
-		);
 	return (
 		<strong
 			style={{
