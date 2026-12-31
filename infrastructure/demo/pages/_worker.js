@@ -59,6 +59,39 @@ const guestRoutes = new Map(
 		(key) => [key === "home" ? "/" : "/" + key, key],
 	),
 );
+// Pages can ignore Range. Support a single byte range for the small hero clips.
+async function mediaResponse(request, asset) {
+	const headers = new Headers(asset.headers);
+	headers.set("accept-ranges", "bytes");
+	const match = request.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/i);
+	const validator = request.headers.get("if-range");
+	if (
+		asset.status !== 200 ||
+		request.method !== "GET" ||
+		!match ||
+		(!match[1] && !match[2]) ||
+		(validator &&
+			validator !== headers.get("etag") &&
+			validator !== headers.get("last-modified"))
+	)
+		return new Response(asset.body, { status: asset.status, headers });
+	const bytes = await asset.arrayBuffer();
+	const size = bytes.byteLength;
+	const start = match[1]
+		? Number(match[1])
+		: Math.max(0, size - Number(match[2]));
+	const end =
+		match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+	if (start > end) {
+		headers.set("content-range", "bytes */" + size);
+		headers.delete("content-length");
+		return new Response(null, { status: 416, headers });
+	}
+	headers.set("content-range", `bytes ${start}-${end}/${size}`);
+	headers.set("content-length", String(end - start + 1));
+	return new Response(bytes.slice(start, end + 1), { status: 206, headers });
+}
+
 async function published(request, url, env) {
 	if (
 		!env.ASSETS ||
@@ -79,7 +112,9 @@ async function published(request, url, env) {
 			new Request(site + path, { method: request.method, headers }),
 		);
 		if (asset.ok || asset.status === 304 || asset.status === 416) {
-			const out = new Response(asset.body, asset);
+			const out = /^\/study\/(?:ignition\.mp[34]|turn\.mp4)$/.test(path)
+				? await mediaResponse(request, asset)
+				: new Response(asset.body, asset);
 			out.headers.set("x-content-type-options", "nosniff");
 			out.headers.set("x-showroom-edge", "asset");
 			if (path.startsWith("/_next/static/"))

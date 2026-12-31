@@ -158,3 +158,16 @@ for (const path of ["/", "/showroom", "/api/v1/me"]) {
 console.log(
 	"Guest isolation, private routes, fresh CSP, media ranges and fallback passed",
 );
+env.ASSETS.fetch = async () =>
+	new Response("0123456789", { headers: { "content-length": "10" } });
+for (const [range, status, expected] of [
+	["bytes=0-1", 206, "01"],
+	["bytes=6-", 206, "6789"],
+	["bytes=-3", 206, "789"],
+	["bytes=10-12", 416, ""],
+]) {
+	const r = await guest("/study/turn.mp4", { range });
+	assert.equal(r.status, status);
+	assert.equal(await r.text(), expected);
+}
+console.log("Media seeking passed when upstream ignores Range");

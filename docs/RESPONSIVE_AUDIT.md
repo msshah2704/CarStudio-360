@@ -44,3 +44,5 @@ After removal of the swatches, type checking, 23 unit tests, build, infrastructu
 ## Public delivery verification
 
 Cloudflare scheduled Worker deployment was denied, so the monitor uses GitHub Actions on the public default branch. The first manual run passed. Offline Chromium testing initially missed a case-sensitive title and then identified a missing vehicle image. After correcting the assertion and including eight imported vehicle images, all seven anonymous views, navigation, mobile width and the guest wheel estimate passed with Render disconnected. Proxy tests covered per-response nonces, session isolation, media ranges, startup recovery and no write retries. No database or Render application changes.
+
+The first live edge release served all seven guest documents, delivered 27 public assets in the navigation check, and passed the guest estimate and jury customer, staff and admin tests. Direct media probes found Pages returning a whole 1.6 MB video for a two-byte request. Added single-range support for the three hero media files and retested the offline browser and range cases. The GitHub workflow was active and its manual run succeeded.
