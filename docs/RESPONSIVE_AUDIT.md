@@ -40,3 +40,7 @@ Removed the three hero swatches and retained the silver finish. Chrome screensho
 ## Demo release verification
 
 After removal of the swatches, type checking, 23 unit tests, build, infrastructure, isolation and all 14 Playwright tests passed. The browser suite used a disposable local database copy and a local proxy for the expected test origin. Lint completed with 17 warnings and 119 informational findings. The existing hosted demo returned HTTP 502 before this release. No migration is required.
+
+## Public delivery verification
+
+Cloudflare scheduled Worker deployment was denied, so the monitor uses GitHub Actions on the public default branch. The first manual run passed. Offline Chromium testing initially missed a case-sensitive title and then identified a missing vehicle image. After correcting the assertion and including eight imported vehicle images, all seven anonymous views, navigation, mobile width and the guest wheel estimate passed with Render disconnected. Proxy tests covered per-response nonces, session isolation, media ranges, startup recovery and no write retries. No database or Render application changes.

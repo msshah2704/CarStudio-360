@@ -82,3 +82,79 @@ assert.equal((await app.fetch(new Request(o + "/ready"), env)).status, 503);
 console.log(
 	"Transient 502, repeated 502, single POST and readiness checks passed",
 );
+
+let forwarded = 0;
+globalThis.fetch = async () => {
+	forwarded++;
+	return new Response("dynamic");
+};
+env.ASSETS = {
+	async fetch(request) {
+		const path = new URL(request.url).pathname;
+		assert(!request.headers.has("cookie"));
+		if (path === "/study/turn.mp4") {
+			assert.equal(request.headers.get("range"), "bytes=0-9");
+			return new Response("0123456789", { status: 206 });
+		}
+		if (path.startsWith("/_guest/"))
+			return Response.json({
+				html: '<script nonce="original"></script>',
+				nonce: "original",
+				policy: "script-src 'nonce-original'",
+			});
+		return new Response(null, { status: 404 });
+	},
+};
+const guest = (path, headers = {}) =>
+	app.fetch(new Request(o + path, { headers }), env);
+const seen = new Set();
+for (const path of [
+	"/",
+	"/",
+	"/contact",
+	"/gallery",
+	"/about",
+	"/reviews",
+	"/demo",
+	"/showroom",
+]) {
+	const response = await guest(path);
+	const nonce = response.headers
+		.get("content-security-policy")
+		.match(/'nonce-([^']+)'/)[1];
+	assert(!seen.has(nonce) && nonce !== "original");
+	seen.add(nonce);
+	assert.equal(
+		await response.text(),
+		'<script nonce="' + nonce + '"></script>',
+	);
+	assert.equal(response.headers.get("cache-control"), "private, no-store");
+}
+assert.equal((await guest("/_guest/home.json")).status, 404);
+assert.equal(
+	(await guest("/study/turn.mp4", { range: "bytes=0-9" })).status,
+	206,
+);
+assert.equal((await guest("/api/v1/me")).status, 401);
+assert.equal(forwarded, 0);
+for (const path of [
+	"/admin",
+	"/staff",
+	"/customer",
+	"/api/v1/accounts",
+	"/api/v1/auth/owner",
+	"/_next/static/unknown.js",
+]) {
+	assert.equal(await (await guest(path)).text(), "dynamic");
+}
+for (const path of ["/", "/showroom", "/api/v1/me"]) {
+	assert.equal(
+		await (
+			await guest(path, { cookie: "other=1; __Host-studio=example" })
+		).text(),
+		"dynamic",
+	);
+}
+console.log(
+	"Guest isolation, private routes, fresh CSP, media ranges and fallback passed",
+);

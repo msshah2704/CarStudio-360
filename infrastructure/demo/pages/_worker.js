@@ -54,6 +54,81 @@ const unavailable = () =>
 		status: 503,
 		headers: { "cache-control": "no-store", "retry-after": "60" },
 	});
+const guestRoutes = new Map(
+	["home", "about", "showroom", "gallery", "reviews", "contact", "demo"].map(
+		(key) => [key === "home" ? "/" : "/" + key, key],
+	),
+);
+async function published(request, url, env) {
+	if (
+		!env.ASSETS ||
+		request.method === "POST" ||
+		request.headers.has("x-showroom-origin")
+	)
+		return;
+	const path = url.pathname;
+	if (
+		/^\/(?:_next\/static\/|generated\/|spins\/|study\/|(?:garage|hero|sheet|upgrades)\.png$|light-study\.webp$)/.test(
+			path,
+		)
+	) {
+		const headers = new Headers();
+		for (const key of ["range", "if-none-match", "if-range"])
+			if (request.headers.has(key)) headers.set(key, request.headers.get(key));
+		const asset = await env.ASSETS.fetch(
+			new Request(site + path, { method: request.method, headers }),
+		);
+		if (asset.ok || asset.status === 304 || asset.status === 416) {
+			const out = new Response(asset.body, asset);
+			out.headers.set("x-content-type-options", "nosniff");
+			out.headers.set("x-showroom-edge", "asset");
+			if (path.startsWith("/_next/static/"))
+				out.headers.set("cache-control", "public,max-age=31536000,immutable");
+			return out;
+		}
+		return;
+	}
+	// Session-specific HTML and every authenticated API request stay on the gateway.
+	if (
+		request.headers.has("authorization") ||
+		/(?:^|;\s*)(?:__Host-studio|studio)=/.test(
+			request.headers.get("cookie") || "",
+		)
+	)
+		return;
+	if (path === "/api/v1/me" && request.method === "GET")
+		return Response.json(
+			{ message: "Unauthenticated" },
+			{ status: 401, headers: { "cache-control": "private, no-store" } },
+		);
+	const key = guestRoutes.get(path);
+	if (!key) return;
+	const template = await env.ASSETS.fetch(
+		new Request(site + "/_guest/" + key + ".json"),
+	);
+	if (!template.ok) return;
+	const { html, nonce, policy } = await template.json();
+	// Fresh, matching CSP and script nonces for every response. Never cache finished documents.
+	const fresh = btoa(crypto.randomUUID());
+	return new Response(
+		request.method === "HEAD" ? null : html.replaceAll(nonce, fresh),
+		{
+			headers: {
+				"content-type": "text/html; charset=utf-8",
+				"content-security-policy": policy.replaceAll(nonce, fresh),
+				"cache-control": "private, no-store",
+				"x-showroom-edge": "guest",
+				"x-frame-options": "DENY",
+				"x-content-type-options": "nosniff",
+				"x-robots-tag": "noindex, nofollow, noarchive",
+				"strict-transport-security": "max-age=86400",
+				"referrer-policy": "no-referrer",
+				"permissions-policy": "camera=(), microphone=(), geolocation=()",
+			},
+		},
+	);
+}
+
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
@@ -65,6 +140,10 @@ export default {
 			return new Response(null, { status: 405 });
 		if (request.method === "POST" && request.headers.get("origin") !== site)
 			return new Response(null, { status: 403 });
+		if (url.pathname.startsWith("/_guest/"))
+			return new Response(null, { status: 404 });
+		const local = await published(request, url, env).catch(() => undefined);
+		if (local) return local;
 		if (!env.ORIGIN_URL || !env.ORIGIN_KEY || env.ORIGIN_KEY.length !== 64)
 			return unavailable();
 		const target = new URL(env.ORIGIN_URL);

@@ -9,3 +9,11 @@ Neon migrations through 0016 applied. Provisioned two MFA administrators, an inv
 ## Cloudflare startup recovery
 
 The Pages project serves the contents of infrastructure/demo/pages. Keep ORIGIN_KEY and ORIGIN_URL in the Pages environment. Run node infrastructure/demo/test-edge.mjs before publishing. The worker retries a failed document GET once. Persistent gateway errors return a temporary 503 page that checks Render readiness for up to two minutes and reopens the original URL. Writes are never replayed. Chrome verified recovery after simulated 502s on a 390px viewport. Render can still sleep or experience outages.
+
+## Public frontend and availability monitor
+
+For a release, deploy the matching Render app first. Run `node infrastructure/demo/build-pages.mjs` at the repository root, then `node infrastructure/demo/test-edge.mjs` and `node infrastructure/demo/test-offline.mjs <output-directory>`. Deploy only that generated directory with Wrangler Pages to carstudio-360 on the Pages production branch main. Publishing the source folder alone omits the frontend. Rebuild after brand changes or public app updates. No cookies or secrets are used during capture. Generated files belong under ignored .local.
+
+Cloudflare supplies the anonymous home, about, contact, gallery, reviews, showroom and demo documents with fresh security nonces, plus public assets. Logged-in pages, private routes, CMS and review reads and submissions use Render. Offline testing covers the seven guest views and sample vehicle configuration. Live records require the backend.
+
+The default GitHub branch runs demo-availability.yml on a standard public runner every ten minutes. Check the Actions history for failures. The monitor checks the public homepage and the gateway's disabled owner setup flag without credentials. Schedules may run late or pause due to inactivity. Keep the repository public for free standard runner usage or disable the schedule before switching to private.
