@@ -161,7 +161,7 @@ try {
 	await page.getByRole("button", { name: "Save branding" }).click();
 	await expect(page.getByText("Branding saved.")).toBeVisible();
 	await expect(page.locator("header strong img")).toHaveCount(0);
-	expect(brand.name).toBe("CarStudio 360");
+	expect(brand.name).toBe("MonsterTheCarWorld");
 	console.log("Branding, customer status and three downloads passed");
 } finally {
 	await browser.close();

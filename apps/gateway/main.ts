@@ -357,7 +357,7 @@ async function start() {
 		const schema = SwaggerModule.createDocument(
 			app,
 			new DocumentBuilder()
-				.setTitle("CarStudio staff API")
+				.setTitle("MonsterTheCarWorld staff API")
 				.setVersion("1")
 				.addCookieAuth("studio")
 				.build(),

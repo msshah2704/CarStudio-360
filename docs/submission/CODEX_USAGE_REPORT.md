@@ -1,4 +1,4 @@
-# Developing CarStudio 360 with Codex
+# Developing MonsterTheCarWorld with Codex
 
 Mrunal Shah selected the problem, demonstrated the prototype, brought field feedback, reviewed designs, prioritized scope and controlled Git decisions. Codex turned requirements into plans, changed code, ran checks, diagnosed failures and documented the release. The matrix identifies examples, without assigning a percentage of authorship.
 

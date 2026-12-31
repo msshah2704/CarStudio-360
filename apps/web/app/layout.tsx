@@ -5,7 +5,7 @@ import { DriveLoader } from "./drive-loader";
 import { BrandingProvider } from "./branding";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { displayBrand, pendingBrand } from "./brand-data";
+import { defaults, displayBrand, pendingBrand } from "./brand-data";
 export const dynamic = "force-dynamic";
 // Request-local only. Use the same gateway and session as the browser.
 const readBrand = cache(async () => {
@@ -34,7 +34,7 @@ const readBrand = cache(async () => {
 });
 export async function generateMetadata() {
 	const brand = await readBrand();
-	return { title: brand.name || "Showroom" };
+	return { title: brand.name || defaults.name };
 }
 export default async function Root({
 	children,

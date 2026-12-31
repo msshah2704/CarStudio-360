@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { displayBrand } from "./brand-data";
 import { Loading } from "./loading";
 import {
 	type CSSProperties,
@@ -92,12 +93,6 @@ export function Wordmark({ preview }: { preview?: Brand }) {
 		b = preview ?? live;
 	if (b.version < 0) return <span aria-hidden="true" />;
 	const showName = !b.logo || (!!b.name.trim() && b.showName !== false);
-	if (!b.logo && b.name === defaults.name)
-		return (
-			<strong>
-				<i /> CarStudio <em>360</em>
-			</strong>
-		);
 	return (
 		<strong
 			className="studioBrand"
@@ -165,7 +160,7 @@ export function Branding() {
 		api("branding")
 			.then((data) => {
 				if (!Number.isInteger(data.version)) throw Error();
-				set(data.version ? data : defaults);
+				set(data.version && !data.name ? data : displayBrand(data));
 			})
 			.catch(() => report("Unable to load branding. Reopen this section."));
 	}, []);

@@ -1,4 +1,4 @@
-# CarStudio 360 | Local release candidate
+# MonsterTheCarWorld | Local release candidate
 
 **Version 1.0.0-challenge.rc2** is an untagged local review snapshot based on a6432b0. It includes RC1 setup fixes plus security hardening, dependency updates, MFA provisioning and restore tests. Use these instructions only for the isolated demo. See the [production guide](../../infrastructure/production/README.md) for the separate clean deployment path. No public release, deployment or production database upgrade is implied.
 

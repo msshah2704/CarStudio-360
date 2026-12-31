@@ -1,10 +1,10 @@
-# CarStudio 360 — Interactive Automotive Customization & Showroom Management Platform
+# MonsterTheCarWorld — Interactive Automotive Customization & Showroom Management Platform
 
 **Mrunal Shah · Build with Codex One-Month Challenge · Local evaluation candidate**
 
 ![Customer homepage with a concept coupe under a studio light](docs/submission/screenshots/home.jpg)
 
-A driver wants to see the difference an upgrade makes. A sales lead needs to explain the price. A workshop needs to know who promised what. CarStudio 360 connects those decisions through a vehicle configuration, work order, invoice and verified feedback.
+A driver wants to see the difference an upgrade makes. A sales lead needs to explain the price. A workshop needs to know who promised what. MonsterTheCarWorld connects those decisions through a vehicle configuration, work order, invoice and verified feedback.
 
 [Run locally](docs/submission/RELEASE_GUIDE.md) · [Feature status](docs/submission/FEATURE_STATUS.md) · [Tests](docs/submission/TEST_REPORT.md) · [Architecture](docs/submission/ARCHITECTURE.md) · [Evidence](docs/submission/CODEX_USAGE_REPORT.md)
 

@@ -190,7 +190,7 @@ it("keeps issued pay independent of later salary edits", async () => {
 	const text = documentText(slip, [
 		{ kind: "paid", reference: slip.id, day: slip.day, id: "payment" },
 	]);
-	expect(text).toContain("CarStudio 360");
+	expect(text).toContain("MonsterTheCarWorld");
 	expect(text).not.toContain("North Studio");
 	expect(text).toContain("Net pay  ₹35,000.00");
 	expect(text).toContain("Paid");
@@ -507,4 +507,20 @@ it("keeps failed and simulated deliveries distinct from confirmed delivery", asy
 	await dispatch(pool, ["sms"]);
 	await dispatch(pool, []);
 	expect(writes.map((r) => r[1])).toEqual(["Simulated", "Failed", "Cancelled"]);
+});
+
+it("uses the new default name and keeps logo-only and custom branding", async () => {
+	const { displayBrand, defaults } = await import("../apps/web/app/brand-data");
+	expect(displayBrand(defaults).name).toBe("MonsterTheCarWorld");
+	const logoOnly = {
+		name: "MONSTER THE CAR WORLD",
+		version: 1,
+		showName: false,
+		logo: "logo",
+	};
+	expect(displayBrand(logoOnly)).toEqual({ ...logoOnly, name: defaults.name });
+	expect(displayBrand({ ...logoOnly, name: "Jury Studio" }).name).toBe(
+		"Jury Studio",
+	);
+	expect(displayBrand({ ...logoOnly, name: "" }).showName).toBe(false);
 });

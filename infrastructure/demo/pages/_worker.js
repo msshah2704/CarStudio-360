@@ -50,7 +50,7 @@ setTimeout(check,3000)
 };
 const site = "https://carstudio-360.pages.dev";
 const unavailable = () =>
-	new Response("CarStudio 360 demo temporarily unavailable.", {
+	new Response("MonsterTheCarWorld demo temporarily unavailable.", {
 		status: 503,
 		headers: { "cache-control": "no-store", "retry-after": "60" },
 	});

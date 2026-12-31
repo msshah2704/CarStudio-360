@@ -45,7 +45,7 @@ for (const key of [
 	assert(
 		nonce &&
 			html.includes('nonce="' + nonce + '"') &&
-			html.includes("MONSTER THE CAR WORLD") &&
+			html.includes("MonsterTheCarWorld") &&
 			!html.includes("__Host-studio="),
 		path,
 	);

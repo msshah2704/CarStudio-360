@@ -1,4 +1,4 @@
-# CarStudio 360 responsive review
+# MonsterTheCarWorld responsive review
 
 Local branch `feat/global-ui-ux-redesign`. The review covers the working tree, including previous local homepage and branding work. No deployment was made.
 
