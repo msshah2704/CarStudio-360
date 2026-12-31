@@ -16,7 +16,7 @@ type Staff = {
 async function request(path: string, data?: object) {
 	const res = await fetch(`/api/${path}`, {
 		cache: "no-store",
-		signal: AbortSignal.timeout(6000),
+		signal: AbortSignal.timeout(path === "auth/login" ? 18000 : 6000),
 		...(data
 			? {
 					method: "POST",

@@ -1,3 +1,4 @@
+import { createAuthQueue } from "./auth-queue.mjs";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer, request } from "node:http";
@@ -76,7 +77,7 @@ function launch(name, check = true, delay = 2000) {
 		).unref();
 	});
 }
-let pending = false;
+const admit = createAuthQueue();
 const server = createServer(async (req, res) => {
 	function fail(status) {
 		res.writeHead(status, { "cache-control": "no-store" });
@@ -114,14 +115,11 @@ const server = createServer(async (req, res) => {
 		return fail(404);
 	if (req.method === "POST" && req.headers.origin !== WEB_ORIGIN)
 		return fail(403);
-	const auth = req.method === "POST" && req.url.startsWith("/api/auth/");
-	if (auth && pending) return fail(429);
-	if (auth) {
-		pending = true;
-		res.once("close", () => {
-			pending = false;
-		});
+	if (!(await admit(req, res))) {
+		if (!res.destroyed) return fail(429);
+		return;
 	}
+	if (res.destroyed) return;
 	const headers = {
 		host,
 		"x-forwarded-host": host,

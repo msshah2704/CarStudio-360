@@ -1,7 +1,9 @@
 export async function api(path: string, data?: object) {
 	const response = await fetch(`/api/v1/${path}`, {
 		cache: "no-store",
-		signal: AbortSignal.timeout(7500),
+		signal: AbortSignal.timeout(
+			path === "auth/login" || path === "auth/customer" ? 18000 : 7500,
+		),
 		...(data
 			? {
 					method: "POST",
