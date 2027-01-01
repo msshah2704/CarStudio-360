@@ -70,6 +70,10 @@ export async function showroom(
 			])
 		)[0]?.data;
 	const order = () => orderAccess(c, u);
+	const pushAvailable =
+		enabled("push") &&
+		(process.env.DEMO_HOST !== "render" ||
+			process.env.PUBLIC_SHOWROOM_ID === u.branch);
 	if (section === "features")
 		return {
 			features: [
@@ -92,7 +96,7 @@ export async function showroom(
 		);
 		return {
 			registered: !!found.length,
-			push: enabled("push") && policy.assignmentPush,
+			push: pushAvailable && policy.assignmentPush,
 			publicKey: process.env.PUSH_PUBLIC,
 		};
 	}
@@ -154,7 +158,7 @@ export async function showroom(
 		allow(admin);
 		return {
 			demoOnly: process.env.DEMO_HOST === "render",
-			browserPush: !!process.env.PUSH_PUBLIC && enabled("push"),
+			browserPush: !!process.env.PUSH_PUBLIC && pushAvailable,
 			policy: (await preference("delivery-policy")) ?? inboxOnly,
 			settings: await rows(
 				"select subject,data from showroom_ops.preference where subject not like 'consent:%' and subject<>'delivery-policy'",
@@ -246,6 +250,7 @@ export async function showroom(
 			allow(!customer && sessionTag);
 			if (d.token) {
 				active("push");
+				allow(pushAvailable);
 				valid(
 					typeof d.token === "object"
 						? !!process.env.PUSH_PUBLIC

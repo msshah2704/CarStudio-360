@@ -131,3 +131,53 @@ test("admin can choose device-only assignment alerts", async ({ page }) => {
 		).toBeLessThanOrEqual(width);
 	}
 });
+
+test("mobile staff can identify their account and distinguish Safari setup from the competition inbox", async ({
+	browser,
+	baseURL,
+}) => {
+	const p = await browser.newPage({
+		baseURL,
+		viewport: { width: 369, height: 800 },
+		userAgent:
+			"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1",
+	});
+	let competition = false;
+	await p.route("**/api/v1/**", (route) => {
+		const path = new URL(route.request().url()).pathname;
+		if (path.endsWith("/me"))
+			return route.fulfill({
+				json: {
+					name: "Test Technician",
+					role: "Technician",
+					showroom: "Test showroom",
+					permissions: [],
+					features: ["notifications", "free-alerts"],
+					competition,
+				},
+			});
+		if (path.endsWith("/branding"))
+			return route.fulfill({ json: { version: 0 } });
+		if (path.endsWith("/destinations"))
+			return route.fulfill({
+				json: { push: true, registered: false, publicKey: "test" },
+			});
+		return route.fulfill({ json: path.endsWith("/inbox") ? [] : {} });
+	});
+	await p.goto("/staff?section=inbox");
+	await expect(p.locator(".portalHeader .staffIdentity b")).toHaveText(
+		"Test Technician",
+	);
+	await expect(p.locator(".portalHeader .staffIdentity")).toBeVisible();
+	await expect(p.locator(".portalHeader .studioBrand img")).toBeVisible();
+	await expect(p.getByText(/Tap Share/)).toBeVisible();
+	await expect(p.getByText("Enable on this device")).toHaveCount(0);
+	expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+		369,
+	);
+	competition = true;
+	await p.reload();
+	await expect(p.getByText(/Competition account/)).toBeVisible();
+	await expect(p.getByLabel("Device alerts")).toHaveCount(0);
+	await p.close();
+});

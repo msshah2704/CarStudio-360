@@ -41,6 +41,10 @@ export function useData<T>(path: string, interval = 0) {
 					if (live) fail(true);
 				});
 		load();
+		const refreshVisible = () => {
+			if (!document.hidden) load();
+		};
+		if (interval) document.addEventListener("visibilitychange", refreshVisible);
 		const timer = interval
 			? setInterval(() => {
 					if (!document.hidden) load();
@@ -49,6 +53,8 @@ export function useData<T>(path: string, interval = 0) {
 		return () => {
 			live = false;
 			clearInterval(timer);
+			if (interval)
+				document.removeEventListener("visibilitychange", refreshVisible);
 		};
 	}, [path, interval, version]);
 	return {
@@ -113,6 +119,7 @@ function noticesLink(n: Notice, admin: boolean) {
 	);
 }
 export function Inbox({
+	onOpen,
 	admin,
 	compact = false,
 	customer = false,
@@ -120,10 +127,21 @@ export function Inbox({
 }: {
 	admin: boolean;
 	compact?: boolean;
+	onOpen?: () => void;
 	customer?: boolean;
 	alerts?: boolean;
 }) {
 	const { data, state, refresh } = useData<Notice[]>("inbox", 10000);
+	const bell = useRef<HTMLDetailsElement>(null);
+	useEffect(() => {
+		if (!compact) return;
+		const outside = (e: PointerEvent) => {
+			if (bell.current?.open && !bell.current.contains(e.target as Node))
+				bell.current.open = false;
+		};
+		document.addEventListener("pointerdown", outside);
+		return () => document.removeEventListener("pointerdown", outside);
+	}, [compact]);
 	const { save, feedback } = useSave(refresh);
 	const [category, filter] = useState(""),
 		[date, day] = useState(""),
@@ -215,7 +233,13 @@ export function Inbox({
 					</div>
 				</section>
 			))}
-			{data && !items.length && <p>No matching notifications.</p>}
+			{data && !items.length && (
+				<p>
+					{data.length
+						? "No matching notifications."
+						: "No notifications for this account yet."}
+				</p>
+			)}
 			{!compact && items.length > page * 15 && (
 				<button type="button" onClick={() => more(page + 1)}>
 					Show more
@@ -229,7 +253,23 @@ export function Inbox({
 		</div>
 	);
 	return compact ? (
-		<details className="noticeBell">
+		<details
+			className="noticeBell"
+			ref={bell}
+			onToggle={(e) => {
+				if (e.currentTarget.open) {
+					onOpen?.();
+
+					refresh();
+				}
+			}}
+			onKeyDown={(e) => {
+				if (e.key === "Escape") {
+					e.currentTarget.open = false;
+					e.currentTarget.querySelector("summary")?.focus();
+				}
+			}}
+		>
 			<summary aria-label={"Notifications, " + count + " unread"}>
 				<Bell size={18} /> {count || ""}
 			</summary>

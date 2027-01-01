@@ -52,6 +52,7 @@ const publicMenu: Kind[] = [
 const adminMenu: Kind[] = [...publicMenu, "customer", "staff", "admin"];
 const staffMenu: Kind[] = [...publicMenu, "staff"];
 type User = {
+	competition?: boolean;
 	features?: string[];
 	canOrder?: boolean;
 	email: string;
@@ -361,9 +362,20 @@ export default function Portal({ kind }: { kind: Kind }) {
 		);
 	}
 	const shared = publicPage || (kind === "customer" && !user);
+	const staffIdentity =
+		user && !customer ? (
+			<span className="staffIdentity">
+				<b>{user.name}</b>
+				<small>
+					{user.competition ? "Competition" : isAdmin ? "Admin" : "Staff"}
+				</small>
+			</span>
+		) : null;
 	const sessionControls = user ? (
 		<div className="row sessionActions">
-			{!customer && has("notifications") && <Inbox compact admin={!!isAdmin} />}
+			{!customer && has("notifications") && (
+				<Inbox compact admin={!!isAdmin} onOpen={() => setSiteOpen(false)} />
+			)}
 			<Link
 				href={`/${home}`}
 				title="Return to dashboard"
@@ -373,6 +385,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 				}}
 			>
 				<LayoutDashboard size={18} />
+				{staffIdentity}
 				<span>
 					{customer
 						? "My account"
@@ -641,6 +654,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 				</div>
 			) : (
 				<Workspace
+					identity={staffIdentity}
 					view={view}
 					actions={customer ? [] : actions}
 					navigate={navigate}
@@ -720,7 +734,21 @@ export default function Portal({ kind }: { kind: Kind }) {
 							</Link>
 						</div>
 					) : view === "inbox" ? (
-						<Inbox admin={!!admin} alerts={has("free-alerts")} />
+						<>
+							<p className="inboxAccount">
+								Signed in as <b>{user.name}</b> · {user.showroom}
+							</p>
+							{user.competition && (
+								<p className="demoWarning">
+									Competition account · Client assignments go to your client
+									showroom login. Sign out and switch accounts to see them.
+								</p>
+							)}
+							<Inbox
+								admin={!!admin}
+								alerts={!user.competition && has("free-alerts")}
+							/>
+						</>
 					) : view === "settings" && admin ? (
 						<Settings alerts={has("free-alerts")} />
 					) : view === "tasks" ? (

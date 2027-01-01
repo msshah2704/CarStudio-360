@@ -63,6 +63,16 @@ export function AlertOptions() {
 			);
 	}, []);
 	const push = options?.registered;
+	const apple =
+		typeof navigator !== "undefined" &&
+		(/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+			(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+	const install =
+		apple &&
+		!window.matchMedia("(display-mode: standalone)").matches &&
+		!(navigator as Navigator & { standalone?: boolean }).standalone;
+	const blocked =
+		typeof Notification !== "undefined" && Notification.permission === "denied";
 	const supported =
 		(options?.publicKey
 			? location.hostname === "monsterthecarworld.pages.dev" ||
@@ -80,7 +90,9 @@ export function AlertOptions() {
 				action: "notifyPush",
 				token: push ? null : await register(options?.publicKey),
 			});
-			set(await api("showroom/destinations"));
+			const updated = await api("showroom/destinations");
+			set(updated);
+			if (updated.registered === push) throw Error();
 			report(
 				push
 					? "Alerts stopped on this device."
@@ -94,20 +106,48 @@ export function AlertOptions() {
 			wait(false);
 		}
 	}
-	if (!options && !message) return null;
+	async function preview() {
+		wait(true);
+		try {
+			const reg = await navigator.serviceWorker.getRegistration("/alerts/");
+			if (!reg || !(await reg.pushManager.getSubscription())) {
+				report(
+					"This browser has no active subscription. Turn alerts off, then enable them again.",
+				);
+				return;
+			}
+			await reg.showNotification("MonsterTheCarWorld", {
+				body: "Device notification test. No new work was assigned.",
+			});
+			report(
+				"Test requested on this device. If no banner appears, check notification settings and Focus.",
+			);
+		} catch {
+			report(
+				"Could not show a test. Check notification permissions on this device.",
+			);
+		} finally {
+			wait(false);
+		}
+	}
+	if (!options) return message ? <p role="alert">{message}</p> : null;
 	return (
 		<section className="opsCard" aria-label="Device alerts">
 			<strong>Work assignments</strong>
 			<p>
 				{!options?.push
 					? "New work appears in this inbox. Device alerts are currently off."
-					: !supported
-						? "Device alerts are unavailable in this browser. On iPhone or iPad, add this site to your Home Screen and open it there."
-						: push
-							? "Alerts are on for this device, even when this tab is closed. Signing out stops them here."
-							: "Allow alerts to get new assignments when the site is closed. Enable them on each phone, tablet or computer you use."}
+					: install
+						? "On iPhone or iPad, open this page in Safari. Tap Share → Add to Home Screen, then open the new icon. Sign in with the same staff account and enable alerts under Notifications."
+						: blocked
+							? "Notifications are blocked. Allow notifications for this site in browser and phone settings, then reload."
+							: !supported
+								? "Device alerts are unavailable here. On Android, open MonsterTheCarWorld in a regular Chrome tab."
+								: push
+									? "Alerts are on for this device, even when this tab is closed. Signing out stops them here."
+									: "Enable alerts on this device before a new assignment. Stay signed in when you close the site. Earlier assignments remain in your inbox."}
 			</p>
-			{(push || (options?.push && supported)) && (
+			{(push || (options?.push && supported && !install && !blocked)) && (
 				<button
 					type="button"
 					disabled={busy}
@@ -115,6 +155,11 @@ export function AlertOptions() {
 					onClick={change}
 				>
 					{push ? "Turn off on this device" : "Enable on this device"}
+				</button>
+			)}
+			{push && options.push && supported && !install && !blocked && (
+				<button type="button" onClick={preview} disabled={busy}>
+					Test this device
 				</button>
 			)}
 			<p role="status">{message}</p>

@@ -586,6 +586,10 @@ class Api {
 			name: u.name,
 			role: u.role,
 			showroom: u.showroom,
+			competition:
+				process.env.DEMO_HOST === "render" &&
+				!!process.env.PUBLIC_SHOWROOM_ID &&
+				u.branch !== process.env.PUBLIC_SHOWROOM_ID,
 			permissions: u.permissions,
 			canOrder: await orderAccess(c, u),
 			features: (process.env.SHOWROOM_FEATURES ?? "").split(","),

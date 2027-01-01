@@ -8,9 +8,11 @@ import { useBrand } from "./studio-name";
 import "./home.css";
 
 export function PublicHeader({
+	staffName,
 	dashboard,
 	actions,
 }: {
+	staffName?: string;
 	dashboard: "customer" | "admin" | "staff" | null | undefined;
 	actions?: ReactNode;
 }) {
@@ -102,6 +104,10 @@ export function PublicHeader({
 							<Link className="homeCta" href={`/${dashboard}`}>
 								{dashboard === "customer" ? (
 									"My account"
+								) : staffName ? (
+									<span className="homeStaff" title={staffName}>
+										<b>{staffName}</b> <small>Staff</small>
+									</span>
 								) : (
 									<>
 										{dashboard === "admin" ? "Admin" : "Staff"}

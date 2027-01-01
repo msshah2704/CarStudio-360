@@ -91,8 +91,10 @@ function logoHeight(size: Brand["logoSize"]) {
 export function Wordmark({ preview }: { preview?: Brand }) {
 	const live = useBrand(),
 		b = preview ?? live;
-	if (b.version < 0) return <span aria-hidden="true" />;
-	const showName = !b.logo || (!!b.name.trim() && b.showName !== false);
+	const fallback =
+		!preview && !b.logo && (b.version <= 0 || b.name === defaults.name);
+	const showName =
+		!fallback && (!b.logo || (!!b.name.trim() && b.showName !== false));
 	return (
 		<strong
 			className="studioBrand"
@@ -107,19 +109,21 @@ export function Wordmark({ preview }: { preview?: Brand }) {
 				lineHeight: 1.15,
 			}}
 		>
-			{b.logo && (
+			{(b.logo || fallback) && (
 				<Image
 					width={220}
 					height={72}
 					unoptimized
-					src={logoUrl(b.logo)}
+					src={fallback ? "/monster-mark.png" : logoUrl(b.logo)}
 					onLoad={(e) => measureLogo(e.currentTarget)}
 					alt={showName ? "" : b.name.trim() || defaults.name}
 					style={
 						{
 							"--logo-height":
-								Math.min(160, Math.max(24, logoHeight(b.logoSize) || 68)) +
-								"px",
+								Math.min(
+									160,
+									Math.max(24, fallback ? 150 : logoHeight(b.logoSize) || 68),
+								) + "px",
 						} as CSSProperties
 					}
 				/>

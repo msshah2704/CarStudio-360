@@ -99,6 +99,7 @@ function useIgnitionSound() {
 export default function Home() {
 	useIgnitionSound();
 	const brand = useBrand();
+	const [staffName, setStaffName] = useState("");
 	const [live, set] = useState<Live>([]),
 		[dashboard, setDashboard] = useState<
 			"admin" | "staff" | "customer" | null
@@ -114,18 +115,20 @@ export default function Home() {
 			const request = ++version;
 			api("me")
 				.then((u) => {
-					if (request === version)
-						setDashboard(
-							u.role === "Customer"
-								? "customer"
-								: u.permissions?.includes("accounts.manage")
-									? "admin"
-									: "staff",
-						);
+					if (request !== version) return;
+					setStaffName(u.name ?? "");
+					setDashboard(
+						u.role === "Customer"
+							? "customer"
+							: u.permissions?.includes("accounts.manage")
+								? "admin"
+								: "staff",
+					);
 				})
 				.catch((error) => {
-					if (request === version)
-						setDashboard(error.message === "401" ? null : undefined);
+					if (request !== version) return;
+					setStaffName("");
+					setDashboard(error.message === "401" ? null : undefined);
 				});
 		}
 		refresh();
@@ -148,7 +151,10 @@ export default function Home() {
 			: "");
 	return (
 		<div className="homeSite" id="top">
-			<PublicHeader dashboard={dashboard} />
+			<PublicHeader
+				dashboard={dashboard}
+				staffName={dashboard === "staff" ? staffName : undefined}
+			/>
 			<main>
 				<div>
 					<LightStudy />

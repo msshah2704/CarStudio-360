@@ -112,12 +112,14 @@ const icons: Record<string, LucideIcon> = {
 };
 
 export function Workspace({
+	identity,
 	actions,
 	view,
 	navigate,
 	extra,
 	children,
 }: {
+	identity?: ReactNode;
 	actions: string[][];
 	view: string;
 	navigate: (key: string) => void;
@@ -209,9 +211,10 @@ export function Workspace({
 				<button
 					type="button"
 					className="railToggle"
+					aria-label="Close menu"
 					onClick={() => drawer.current?.close()}
 				>
-					Close menu
+					{identity ?? "Close menu"}
 					<X size={18} />
 				</button>
 				{navigation}
