@@ -49,7 +49,7 @@ const stories = [
 		"Check the quantity for each product, especially wheels. Download the configuration PDF, then make a second version with different choices. Bring both to the studio to compare availability, installation and final prices.",
 	],
 ];
-// One attempt per document. Returning via client navigation must stay silent.
+// One ignition per document. Returning via client navigation must stay silent.
 let ignitionAttempted = false;
 
 function useIgnitionSound() {
@@ -61,27 +61,59 @@ function useIgnitionSound() {
 		)
 			return;
 
-		let sound: HTMLAudioElement | undefined;
+		const sound = new Audio("/study/ignition.mp3?v=2");
+		let stopped = false;
+		let moved = false;
 		let deadline: number;
 		const frame = requestAnimationFrame(() => {
 			if (document.hidden || location.pathname !== "/") return;
 			ignitionAttempted = true;
-			sound = new Audio("/study/ignition.mp3?v=2");
-			// Keep playback within the opening reveal, even on a slow connection.
+			play(true);
+		});
+
+		function startTouch() {
+			moved = false;
+		}
+		function moveTouch() {
+			moved = true;
+		}
+		function removeFallback() {
+			window.removeEventListener("touchstart", startTouch, true);
+			window.removeEventListener("touchmove", moveTouch, true);
+			window.removeEventListener("touchend", tap, true);
+			window.removeEventListener("click", tap, true);
+		}
+		function tap(event: Event) {
+			if (!event.isTrusted || (event.type === "touchend" && moved)) return;
+			// A touch can also generate a click. Consume the retry before playing.
+			removeFallback();
+			play(false);
+		}
+		function play(automatic: boolean) {
+			if (stopped || document.hidden || location.pathname !== "/") return;
 			deadline = window.setTimeout(stop, 4000);
 			void sound.play().then(
 				() => clearTimeout(deadline),
 				(error: DOMException) => {
 					clearTimeout(deadline);
-					if (error.name !== "AbortError")
+					if (stopped) return;
+					if (automatic && error.name === "NotAllowedError") {
+						const options = { capture: true, passive: true };
+						window.addEventListener("touchstart", startTouch, options);
+						window.addEventListener("touchmove", moveTouch, options);
+						window.addEventListener("touchend", tap, options);
+						window.addEventListener("click", tap, options);
+					} else if (error.name !== "AbortError")
 						console.info("Homepage engine audio unavailable", error.name);
 				},
 			);
-		});
+		}
 		function stop() {
+			stopped = true;
+			removeFallback();
 			clearTimeout(deadline);
 			cancelAnimationFrame(frame);
-			sound?.pause();
+			sound.pause();
 		}
 		function onVisibilityChange() {
 			if (document.hidden) stop();
