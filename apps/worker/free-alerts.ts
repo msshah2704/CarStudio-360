@@ -1,3 +1,5 @@
+import webPush from "web-push";
+import { browserSubscription } from "../../packages/validation/showroom";
 import { createSign } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 
@@ -46,7 +48,31 @@ const post = async (
 };
 const encode = (value: object) =>
 	Buffer.from(JSON.stringify(value)).toString("base64url");
-async function push(token: string, signal: AbortSignal) {
+async function push(
+	token: string,
+	signal: AbortSignal,
+	deliver: typeof webPush.sendNotification,
+) {
+	const { PUSH_PUBLIC, PUSH_PRIVATE } = process.env;
+	if (PUSH_PUBLIC && PUSH_PRIVATE) {
+		const subscription = browserSubscription.parse(JSON.parse(token));
+		await deliver(
+			subscription,
+			JSON.stringify({ data: { kind: "assignment" } }),
+			{
+				TTL: 300,
+				timeout: 2900,
+				urgency: "high",
+				vapidDetails: {
+					subject: "https://monsterthecarworld.pages.dev",
+					publicKey: PUSH_PUBLIC,
+					privateKey: PUSH_PRIVATE,
+				},
+			},
+		);
+		return true;
+	}
+	if (process.env.DEMO_HOST) return false;
 	const { project_id, private_key, client_email } = JSON.parse(
 		process.env.FCM_SERVICE_ACCOUNT ?? "{}",
 	);
@@ -91,11 +117,23 @@ async function push(token: string, signal: AbortSignal) {
 	);
 	return !!result.name;
 }
-export async function sendFree(pool: Pool, c: PoolClient, job: Job) {
+export async function sendFree(
+	pool: Pool,
+	c: PoolClient,
+	job: Job,
+	deliver = webPush.sendNotification,
+) {
 	const env = process.env;
 	if (
-		env.DEMO_HOST ||
-		env.ALERT_ORG !== job.org ||
+		(env.DEMO_HOST
+			? !(
+					env.DEMO_HOST === "render" &&
+					job.channel === "Push" &&
+					job.external_route === "team" &&
+					env.PUSH_PRIVATE &&
+					env.PUSH_PUBLIC
+				)
+			: env.ALERT_ORG !== job.org) ||
 		env.ALERT_BRANCH !== job.branch ||
 		env.ALERT_POLICY !== "free-only" ||
 		!["team", "customer"].includes(job.external_route) ||
@@ -145,7 +183,9 @@ export async function sendFree(pool: Pool, c: PoolClient, job: Job) {
 	};
 	try {
 		if (job.channel === "Push")
-			return (await push(to, signal)) ? accepted : stop("Push unavailable");
+			return (await push(to, signal, deliver))
+				? accepted
+				: stop("Push unavailable");
 		const from = env.ALERT_FROM;
 		const valid = /^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i;
 		if (!from || !valid.test(from) || job.address !== to || !valid.test(to))

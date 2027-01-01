@@ -2,27 +2,49 @@ import { createAuthQueue } from "./auth-queue.mjs";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer, request } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { createECDH, hkdfSync, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
 const k = JSON.parse(readFileSync("/etc/secrets/demo.json", "utf8"));
 if (!/^[a-f0-9]{64}$/.test(k.edge)) throw Error("Invalid edge configuration");
 const host = "carstudio-360.pages.dev";
 const WEB_ORIGIN = "https://" + host;
+// Stable per showroom across free service restarts. Rotate with the identity secret.
+const vapid = createECDH("prime256v1");
+vapid.setPrivateKey(
+	Buffer.from(
+		hkdfSync(
+			"sha256",
+			Buffer.from(k.i, "hex"),
+			k.branch,
+			"MonsterTheCarWorld/web-push/v1",
+			32,
+		),
+	),
+);
+const PUSH_PUBLIC = vapid.getPublicKey().toString("base64url");
 const SHOWROOM_FEATURES =
-	"referrals,commissions,tasks,notifications,quotes,sharing,email,sms,whatsapp,free-alerts";
+	"referrals,commissions,tasks,notifications,quotes,sharing,email,sms,whatsapp,free-alerts,push";
 const base = "http://127.0.0.1:";
 const services = {
 	identity: {
 		SERVICE_KEY: k.i,
 		MFA_KEY: k.mfa,
 		PUBLIC_SHOWROOM_ID: k.branch,
+		PUSH_PUBLIC,
 		WEB_ORIGIN,
 		SHOWROOM_FEATURES,
 	},
 	catalogue: { SERVICE_KEY: k.c },
 	inventory: { SERVICE_KEY: k.v },
-	worker: { REDIS_URL: k.redis, SHOWROOM_FEATURES },
+	worker: {
+		REDIS_URL: k.redis,
+		SHOWROOM_FEATURES,
+		ALERT_BRANCH: k.branch,
+		ALERT_POLICY: "free-only",
+		PUSH_PUBLIC,
+		PUSH_PRIVATE: vapid.getPrivateKey().toString("base64url"),
+	},
 	gateway: {
 		WEB_ORIGIN,
 		IDENTITY_KEY: k.i,

@@ -9,11 +9,9 @@ const config = {
 	messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_SENDER_ID,
 };
 const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
-async function register() {
+async function register(publicKey?: string) {
 	if ((await Notification.requestPermission()) !== "granted") throw Error();
-	const [{ initializeApp }, { getToken, getMessaging, isSupported }] =
-		await Promise.all([import("@firebase/app"), import("@firebase/messaging")]);
-	if (!(await isSupported())) throw Error();
+
 	const serviceWorkerRegistration = await navigator.serviceWorker.register(
 		"/alerts-sw.js",
 		{ scope: "/alerts/" },
@@ -34,6 +32,17 @@ async function register() {
 			ready();
 		});
 	}
+	if (publicKey) {
+		const sub = await serviceWorkerRegistration.pushManager.subscribe({
+			userVisibleOnly: true,
+			applicationServerKey: publicKey,
+		});
+		const { endpoint, keys } = sub.toJSON();
+		return { endpoint, keys };
+	}
+	const [{ initializeApp }, { getToken, getMessaging, isSupported }] =
+		await Promise.all([import("@firebase/app"), import("@firebase/messaging")]);
+	if (!(await isSupported())) throw Error();
 	const token = await getToken(getMessaging(initializeApp(config)), {
 		vapidKey,
 		serviceWorkerRegistration,
@@ -41,7 +50,7 @@ async function register() {
 	if (!token) throw Error();
 	return token;
 }
-type Options = { registered: boolean; push: boolean };
+type Options = { publicKey?: string; registered: boolean; push: boolean };
 export function AlertOptions() {
 	const [options, set] = useState<Options>(),
 		[message, report] = useState(""),
@@ -55,8 +64,10 @@ export function AlertOptions() {
 	}, []);
 	const push = options?.registered;
 	const supported =
-		!!vapidKey &&
-		Object.values(config).every(Boolean) &&
+		(options?.publicKey
+			? location.hostname === "monsterthecarworld.pages.dev" ||
+				location.hostname === "127.0.0.1"
+			: !!vapidKey && Object.values(config).every(Boolean)) &&
 		typeof window !== "undefined" &&
 		"Notification" in window &&
 		"serviceWorker" in navigator &&
@@ -67,7 +78,7 @@ export function AlertOptions() {
 		try {
 			await api("showroom", {
 				action: "notifyPush",
-				token: push ? null : await register(),
+				token: push ? null : await register(options?.publicKey),
 			});
 			set(await api("showroom/destinations"));
 			report(

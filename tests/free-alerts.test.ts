@@ -16,7 +16,7 @@ const job = {
 	attempts: 0,
 	created: new Date(),
 };
-function setup() {
+function setup(delivery?: Parameters<typeof sendFree>[3]) {
 	vi.stubEnv("ALERT_ORG", "a");
 	vi.stubEnv("ALERT_BRANCH", "b");
 	vi.stubEnv("ALERT_POLICY", "free-only");
@@ -35,6 +35,7 @@ function setup() {
 			{ query: quota } as unknown as Pool,
 			{ query: lookup } as unknown as PoolClient,
 			{ ...job, ...overrides },
+			delivery,
 		);
 	return { post, quota, lookup, send };
 }
@@ -122,4 +123,58 @@ it("uses only a generic data message for browser alerts", async () => {
 		webpush: { headers: { TTL: "300" } },
 	});
 	expect(quota).not.toHaveBeenCalled();
+});
+
+it("restricts native subscriptions to recognized HTTPS push services", () => {
+	const valid = (endpoint: string) =>
+		actions.safeParse({
+			action: "notifyPush",
+			token: {
+				endpoint,
+				keys: { auth: "a".repeat(22), p256dh: "B".repeat(87) },
+			},
+		}).success;
+	expect(valid("https://fcm.googleapis.com/fcm/send/demo:token")).toBe(true);
+	expect(valid("https://web.push.apple.com/test")).toBe(true);
+	expect(valid("https://updates.push.services.mozilla.com/wpush/v2/test")).toBe(
+		true,
+	);
+	expect(valid("https://example.test/fcm/send/test")).toBe(false);
+	expect(valid("http://fcm.googleapis.com/fcm/send/test")).toBe(false);
+});
+it("keeps the demo exception limited to opted-in team assignment push", async () => {
+	const deliver = vi
+		.fn()
+		.mockResolvedValue({ statusCode: 201, body: "", headers: {} });
+	const { send, lookup, post } = setup(deliver);
+	vi.stubEnv("DEMO_HOST", "render");
+	vi.stubEnv("PUSH_PUBLIC", "mock");
+	vi.stubEnv("PUSH_PRIVATE", "mock");
+	const assignment = {
+		channel: "Push",
+		event: "Assigned",
+		external_route: "team",
+	};
+	await send();
+	await send({ ...assignment, branch: "wrong" });
+	await send({ ...assignment, event: "Task completed" });
+	lookup.mockResolvedValueOnce({ rows: [] });
+	await send(assignment);
+	expect(deliver).not.toHaveBeenCalled();
+	lookup.mockResolvedValueOnce({
+		rows: [
+			{
+				address: JSON.stringify({
+					endpoint: "https://web.push.apple.com/test",
+					keys: { auth: "a".repeat(22), p256dh: "B".repeat(87) },
+				}),
+			},
+		],
+	});
+	expect((await send(assignment)).status).toBe("Accepted");
+	expect(deliver).toHaveBeenCalledTimes(1);
+	expect(deliver.mock.calls[0][1]).toBe(
+		JSON.stringify({ data: { kind: "assignment" } }),
+	);
+	expect(post).not.toHaveBeenCalled();
 });

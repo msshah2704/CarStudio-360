@@ -1,6 +1,6 @@
 # Optional notifications for MonsterTheCarWorld
 
-Keep the competition demo unchanged. Use a separate client environment and synthetic recipients until delivery tests pass. The notification worker runs in the existing service. No additional hosted worker, billing plan, or scheduled polling service is required.
+The approved shared demo exception below covers only assignment Web Push. Use a separate client environment and synthetic recipients until delivery tests pass. The notification worker runs in the existing service. No additional hosted worker, billing plan, or scheduled polling service is required.
 
 ## Cost controls
 
@@ -30,3 +30,11 @@ Staff sign in and open **Notifications → Enable on this device** once per brow
 The shared Render service enables the website inbox with DEMO_HOST set to render. External delivery stays disabled even when testing delivery settings. Migrations 0017 and 0018 are required before starting this release.
 
 Prisma validation, type checking, 33 unit tests, seven build targets, infrastructure, isolation, showroom database and edge checks passed. Lint completed with warnings. The standard browser suite stopped because port 3100 was occupied. Six focused notification and security browser tests passed against the production build on port 3325. These checks do not establish real email or device delivery.
+
+## Shared demo assignment Web Push update
+
+The owner approved real assignment and reassignment alerts for opted-in staff on MonsterTheCarWorld. Both URLs share a globally unique showroom ID. The worker checks that ID, the scoped organization and recipient lookup, the current policy and the registered device. Email, SMS and WhatsApp stay disabled for external delivery. No additional provider account is needed. The Render launcher derives a dedicated stable VAPID key using HKDF with the branch and a fixed context. Rotation of the identity secret requires browser resubscription.
+
+Use Settings to enable device alerts only. On each test staff device, open Notifications and enable the device. Leave the session signed in and close the tab. Assign synthetic work from another account. The demo worker polls every 15 seconds and processes one queued item per poll. Turn off the assignment switch to stop new sends.
+
+Prisma checks, lint with warnings, type checking, 35 tests, seven builds, infrastructure, isolation, disposable database assignment checks and six focused browser checks passed. Standard browser suite blocked by port 3100. The simulated closed-tab receiver passed. Chrome automation timed out registering a real subscription. Verify physical device receipt separately.

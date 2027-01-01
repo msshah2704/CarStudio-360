@@ -482,6 +482,7 @@ type DeliveryPolicy = Record<(typeof routing)[number][0], boolean>;
 export function Settings({ alerts = false }: { alerts?: boolean }) {
 	const { data, state, refresh } = useData<{
 		demoOnly?: boolean;
+		browserPush?: boolean;
 		policy: DeliveryPolicy;
 		settings: { subject: string; data: Setting }[];
 		deliveries: Delivery[];
@@ -514,8 +515,9 @@ export function Settings({ alerts = false }: { alerts?: boolean }) {
 							<h3>Delivery options</h3>
 							{data.demoOnly && (
 								<p role="note">
-									Demo mode · Website notifications are active. You can test
-									these settings without sending emails or device alerts.
+									{data.browserPush
+										? "Device alerts send real assignment notifications to staff who opt in. Email stays in demo mode."
+										: "Demo mode · Website notifications are active. Emails and device alerts are off."}
 								</p>
 							)}
 							{routing.map(([key, label, detail]) => (

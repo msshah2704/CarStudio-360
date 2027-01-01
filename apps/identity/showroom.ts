@@ -93,6 +93,7 @@ export async function showroom(
 		return {
 			registered: !!found.length,
 			push: enabled("push") && policy.assignmentPush,
+			publicKey: process.env.PUSH_PUBLIC,
 		};
 	}
 	if (section === "inbox") {
@@ -153,6 +154,7 @@ export async function showroom(
 		allow(admin);
 		return {
 			demoOnly: process.env.DEMO_HOST === "render",
+			browserPush: !!process.env.PUSH_PUBLIC && enabled("push"),
 			policy: (await preference("delivery-policy")) ?? inboxOnly,
 			settings: await rows(
 				"select subject,data from showroom_ops.preference where subject not like 'consent:%' and subject<>'delivery-policy'",
@@ -235,21 +237,30 @@ export async function showroom(
 			return audit("settings");
 		}
 		case "notifyPush": {
+			const address =
+				d.token && typeof d.token === "object"
+					? JSON.stringify(d.token)
+					: d.token;
 			active("notifications");
 			active("free-alerts");
 			allow(!customer && sessionTag);
 			if (d.token) {
 				active("push");
+				valid(
+					typeof d.token === "object"
+						? !!process.env.PUSH_PUBLIC
+						: !process.env.PUSH_PUBLIC,
+				);
 				allow((await preference("delivery-policy"))?.assignmentPush);
 			}
 			await c.query(
 				"delete from showroom_ops.destination where channel='Push' and ((recipient=$1 and session_tag=$2) or address=$3)",
-				[u.id, sessionTag, d.token],
+				[u.id, sessionTag, address],
 			);
 			if (d.token)
 				await c.query(
 					"insert into showroom_ops.destination(org,branch,recipient,customer,channel,address,session_tag) values($1,$2,$3,false,'Push',$4,$5)",
-					[...actor, d.token, sessionTag],
+					[...actor, address, sessionTag],
 				);
 			return audit(d.token ? "enabled" : "disabled");
 		}

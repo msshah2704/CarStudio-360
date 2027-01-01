@@ -6,9 +6,13 @@
 		"dev": "tsx --env-file=../../.env.worker main.ts"
 	},
 	"dependencies": {
+		"@studio/runtime": "workspace:*",
 		"bullmq": "6.9.3",
 		"pg": "8",
 		"pino": "10",
-		"@studio/runtime": "workspace:*"
+		"web-push": "3.6.7"
+	},
+	"devDependencies": {
+		"@types/web-push": "^3.6.4"
 	}
 }
