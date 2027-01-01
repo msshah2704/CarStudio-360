@@ -3,7 +3,10 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import assert from "node:assert/strict";
 import worker from "./pages/_worker.js";
-const baseURL = "https://carstudio-360.pages.dev";
+const baseURL =
+	process.argv[3] === "monster"
+		? "https://monsterthecarworld.pages.dev"
+		: "https://carstudio-360.pages.dev";
 const dir = process.argv[2];
 assert(dir?.includes(".local/pages-"));
 const missing = new Set(),

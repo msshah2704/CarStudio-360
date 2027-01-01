@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { AlertOptions } from "./alert-options";
 import { Bell } from "lucide-react";
 import {
 	events,
@@ -114,9 +115,13 @@ function noticesLink(n: Notice, admin: boolean) {
 export function Inbox({
 	admin,
 	compact = false,
+	customer = false,
+	alerts = false,
 }: {
 	admin: boolean;
 	compact?: boolean;
+	customer?: boolean;
+	alerts?: boolean;
 }) {
 	const { data, state, refresh } = useData<Notice[]>("inbox", 10000);
 	const { save, feedback } = useSave(refresh);
@@ -134,6 +139,7 @@ export function Inbox({
 	const list = (
 		<div className="showOps">
 			{state}
+			{alerts && !compact && !customer && <AlertOptions />}
 			<div className="opsLine">
 				<strong>{count} unread</strong>
 				<button
@@ -152,7 +158,15 @@ export function Inbox({
 						onChange={(e) => filter(e.target.value)}
 					>
 						<option value="">All categories</option>
-						{events.map((e) => (
+						{(customer
+							? [
+									"Booking confirmed",
+									"Completed",
+									"Invoice generated",
+									"Payment received",
+								]
+							: events
+						).map((e) => (
 							<option key={e}>{e}</option>
 						))}
 					</select>
@@ -180,7 +194,7 @@ export function Inbox({
 					<p>{n.body}</p>
 					<small>{stamp(n.created)}</small>
 					<div className="opsLine">
-						{n.event !== "Removed" && (
+						{!customer && n.event !== "Removed" && (
 							<a
 								href={noticesLink(n, admin)}
 								onClick={async (e) => {
@@ -442,8 +456,33 @@ function History({ rows, save }: { rows: Delivery[]; save?: Save }) {
 		</details>
 	);
 }
-export function Settings() {
+const routing = [
+	[
+		"assignmentPush",
+		"Device alerts for assigned work",
+		"Only the assigned staff member’s registered devices.",
+	],
+	[
+		"assignmentEmail",
+		"Email for assigned work",
+		"Only the assigned staff member, including reassignment.",
+	],
+	[
+		"completionEmail",
+		"Email for completed tasks",
+		"Administrators in this branch.",
+	],
+	[
+		"accountEmail",
+		"Email for new accounts",
+		"One welcome email to the new staff member or customer. No password is sent.",
+	],
+] as const;
+type DeliveryPolicy = Record<(typeof routing)[number][0], boolean>;
+export function Settings({ alerts = false }: { alerts?: boolean }) {
 	const { data, state, refresh } = useData<{
+		demoOnly?: boolean;
+		policy: DeliveryPolicy;
 		settings: { subject: string; data: Setting }[];
 		deliveries: Delivery[];
 	}>("settings");
@@ -452,10 +491,67 @@ export function Settings() {
 		<div className="showOps">
 			{state}
 			{feedback}
-			<p>
-				Test mode · No external messages. In-app alerts stay enabled. Customer
-				quotations always require explicit sending and consent.
-			</p>
+			{alerts ? (
+				<>
+					<p>
+						Website notifications stay in each person’s inbox. Leave all options
+						off for website-only updates.
+					</p>
+					{data && (
+						<form
+							className="opsCard"
+							onSubmit={(e) => {
+								e.preventDefault();
+								const f = new FormData(e.currentTarget);
+								save({
+									action: "deliveryPolicy",
+									policy: Object.fromEntries(
+										routing.map(([key]) => [key, f.has(key)]),
+									),
+								});
+							}}
+						>
+							<h3>Delivery options</h3>
+							{data.demoOnly && (
+								<p role="note">
+									Demo mode · Website notifications are active. You can test
+									these settings without sending emails or device alerts.
+								</p>
+							)}
+							{routing.map(([key, label, detail]) => (
+								<div key={key}>
+									<label
+										style={{
+											display: "flex",
+											gap: 10,
+											alignItems: "center",
+											minHeight: 44,
+										}}
+									>
+										<input
+											type="checkbox"
+											name={key}
+											defaultChecked={data.policy[key]}
+											style={{ width: 20, height: 20, flexShrink: 0 }}
+										/>
+										{label}
+									</label>
+									<small>{detail}</small>
+								</div>
+							))}
+							<p>
+								Device alerts need browser permission. Team email requires a
+								verified address. SMS and WhatsApp are off.
+							</p>
+							<button type="submit">Save delivery options</button>
+						</form>
+					)}
+				</>
+			) : (
+				<p>
+					Website notifications stay enabled. External delivery is in test mode.
+				</p>
+			)}
 			<details>
 				<summary>Template fields</summary>
 				<p>
@@ -482,15 +578,18 @@ export function Settings() {
 										save({
 											action: "settings",
 											event,
-											via: f.getAll("via"),
+											via:
+												alerts && event !== "Quotation" ? [] : f.getAll("via"),
 											template: f.get("template"),
 										});
 									}}
 								>
 									<h3>{event}</h3>
-									<ChannelList via={s.via} allowed={channels} />
+									{(!alerts || event === "Quotation") && (
+										<ChannelList via={s.via} allowed={channels} />
+									)}
 									<label>
-										Message template
+										Website message template
 										<textarea
 											name="template"
 											maxLength={1000}

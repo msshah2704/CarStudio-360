@@ -48,7 +48,8 @@ setTimeout(check,3000)
 		},
 	);
 };
-const site = "https://carstudio-360.pages.dev";
+const backendSite = "https://carstudio-360.pages.dev";
+const sites = new Set([backendSite, "https://monsterthecarworld.pages.dev"]);
 const unavailable = () =>
 	new Response("MonsterTheCarWorld demo temporarily unavailable.", {
 		status: 503,
@@ -109,7 +110,7 @@ async function published(request, url, env) {
 		for (const key of ["range", "if-none-match", "if-range"])
 			if (request.headers.has(key)) headers.set(key, request.headers.get(key));
 		const asset = await env.ASSETS.fetch(
-			new Request(site + path, { method: request.method, headers }),
+			new Request(url.origin + path, { method: request.method, headers }),
 		);
 		if (asset.ok || asset.status === 304 || asset.status === 416) {
 			const out = /^\/study\/(?:ignition\.mp[34]|turn\.mp4)$/.test(path)
@@ -139,7 +140,7 @@ async function published(request, url, env) {
 	const key = guestRoutes.get(path);
 	if (!key) return;
 	const template = await env.ASSETS.fetch(
-		new Request(site + "/_guest/" + key + ".json"),
+		new Request(url.origin + "/_guest/" + key + ".json"),
 	);
 	if (!template.ok) return;
 	const { html, nonce, policy } = await template.json();
@@ -167,8 +168,8 @@ async function published(request, url, env) {
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
-		if (url.hostname !== "carstudio-360.pages.dev")
-			return new Response(null, { status: 404 });
+		const site = "https://" + url.host;
+		if (!sites.has(site)) return new Response(null, { status: 404 });
 		if (url.protocol !== "https:")
 			return Response.redirect(site + url.pathname + url.search, 308);
 		if (!["GET", "HEAD", "POST"].includes(request.method))
@@ -205,6 +206,9 @@ export default {
 			if (request.headers.has(name))
 				headers.set(name, request.headers.get(name));
 		}
+		// Only translate the exact browser origin validated above for this host.
+		// Render still accepts a single fixed origin on its private gateway.
+		if (headers.get("origin") === site) headers.set("origin", backendSite);
 		headers.set("x-demo-key", env.ORIGIN_KEY);
 		headers.set(
 			"x-demo-ip",
@@ -253,7 +257,7 @@ export default {
 				const location = out.headers.get("location");
 				if (location) {
 					const next = new URL(location, target);
-					if (![site, target.origin].includes(next.origin))
+					if (![site, backendSite, target.origin].includes(next.origin))
 						return unavailable();
 					out.headers.set(
 						"location",

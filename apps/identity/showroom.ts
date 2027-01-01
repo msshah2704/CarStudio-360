@@ -9,6 +9,7 @@ import {
 	actions,
 	commission,
 	defaults,
+	inboxOnly,
 	quoteMessage,
 } from "../../packages/validation/showroom";
 import {
@@ -24,6 +25,7 @@ type User = {
 	branch: string;
 	name: string;
 	role: string;
+	email: string;
 	permissions: string[];
 	showroom: string;
 };
@@ -52,6 +54,7 @@ export async function showroom(
 	u: User,
 	section: string,
 	input?: unknown,
+	sessionTag?: string,
 ) {
 	const admin =
 			u.role !== "Customer" && u.permissions.includes("accounts.manage"),
@@ -78,9 +81,29 @@ export async function showroom(
 				"sharing",
 			].filter(enabled),
 		};
+	if (section === "destinations") {
+		active("notifications");
+		active("free-alerts");
+		allow(!customer && sessionTag);
+		const policy = (await preference("delivery-policy")) ?? inboxOnly;
+		const found = await rows(
+			"select device from showroom_ops.destination where recipient=$1 and channel='Push' and session_tag=$2",
+			[u.id, sessionTag],
+		);
+		return {
+			registered: !!found.length,
+			push: enabled("push") && policy.assignmentPush,
+		};
+	}
 	if (section === "inbox") {
 		active("notifications");
-		allow(!customer);
+		if (customer) {
+			active("free-alerts");
+			return rows(
+				"select id,event,body,seen,created from showroom_ops.customer_notice where recipient=$1 order by created desc",
+				[u.id],
+			);
+		}
 		return rows(
 			`select id,event,job,body,seen,created from showroom_ops.notice n where recipient=$1 and ($2 or event='Removed' or exists(select 1 from (${jobs}) j where j.id=n.job and n.recipient::text=any(j.team))) order by created desc`,
 			[u.id, admin],
@@ -129,8 +152,10 @@ export async function showroom(
 		active("notifications");
 		allow(admin);
 		return {
+			demoOnly: process.env.DEMO_HOST === "render",
+			policy: (await preference("delivery-policy")) ?? inboxOnly,
 			settings: await rows(
-				"select subject,data from showroom_ops.preference where subject not like 'consent:%'",
+				"select subject,data from showroom_ops.preference where subject not like 'consent:%' and subject<>'delivery-policy'",
 			),
 			deliveries: await rows(
 				"select id,recipient,channel,actor,event,status,reason,attempts,created,quote,(select jsonb_agg(jsonb_build_object('status',a.status,'created',a.created,'reason',a.reason) order by a.created) from showroom_ops.attempt a where a.delivery=d.id) as log from showroom_ops.delivery d order by created desc limit 500",
@@ -190,6 +215,44 @@ export async function showroom(
 		return { ok: true, id };
 	};
 	switch (d.action) {
+		case "deliveryPolicy": {
+			active("notifications");
+			active("free-alerts");
+			allow(admin);
+			await c.query(
+				"insert into showroom_ops.preference(org,branch,subject,data) values($1,$2,'delivery-policy',$3) on conflict(org,branch,subject) do update set data=excluded.data",
+				[...scope, d.policy],
+			);
+			await c.query(
+				`update showroom_ops.delivery set status='Cancelled',reason='Disabled by admin' where external_route is not null and status in ('Queued','Retry') and not(case when channel='Push' then $1 when event='Account created' then $2 when event='Task completed' then $3 when event in ('Assigned','Reassigned') then $4 else false end)`,
+				[
+					d.policy.assignmentPush,
+					d.policy.accountEmail,
+					d.policy.completionEmail,
+					d.policy.assignmentEmail,
+				],
+			);
+			return audit("settings");
+		}
+		case "notifyPush": {
+			active("notifications");
+			active("free-alerts");
+			allow(!customer && sessionTag);
+			if (d.token) {
+				active("push");
+				allow((await preference("delivery-policy"))?.assignmentPush);
+			}
+			await c.query(
+				"delete from showroom_ops.destination where channel='Push' and ((recipient=$1 and session_tag=$2) or address=$3)",
+				[u.id, sessionTag, d.token],
+			);
+			if (d.token)
+				await c.query(
+					"insert into showroom_ops.destination(org,branch,recipient,customer,channel,address,session_tag) values($1,$2,$3,false,'Push',$4,$5)",
+					[...actor, d.token, sessionTag],
+				);
+			return audit(d.token ? "enabled" : "disabled");
+		}
 		case "partner": {
 			active("referrals");
 			allow(admin || (!d.id && (await order())));
@@ -258,7 +321,14 @@ export async function showroom(
 		}
 		case "read":
 			active("notifications");
-			allow(!customer);
+			if (customer) {
+				active("free-alerts");
+				await c.query(
+					"update showroom_ops.customer_notice set seen=$1 where recipient=$2 and ($3::uuid is null or id=$3)",
+					[d.seen, u.id, d.id],
+				);
+				return { ok: true };
+			}
 			await c.query(
 				"update showroom_ops.notice set seen=$1 where recipient=$2 and ($3::uuid is null or id=$3)",
 				[d.seen, u.id, d.id],
@@ -267,6 +337,12 @@ export async function showroom(
 		case "settings":
 		case "consent": {
 			allow(d.action === "settings" ? admin : customer);
+			if (
+				enabled("free-alerts") &&
+				d.action === "settings" &&
+				d.event !== "Quotation"
+			)
+				valid(!d.via.length);
 			active(d.action === "settings" ? "notifications" : "sharing");
 			const key = d.action === "settings" ? d.event : "consent:" + u.id;
 			await c.query(
@@ -276,7 +352,7 @@ export async function showroom(
 			await c.query(
 				"update showroom_ops.delivery set status='Cancelled' where status in ('Queued','Retry') and " +
 					(customer ? "recipient=$1" : "event=$1") +
-					" and not(channel=any($2::text[]))",
+					" and external_route is null and not(channel=any($2::text[]))",
 				[customer ? u.id : key, d.via],
 			);
 			return audit(key);

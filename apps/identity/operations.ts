@@ -1,4 +1,4 @@
-import { enqueue, enabled } from "./alerts";
+import { customerNotice, enqueue, enabled } from "./alerts";
 import { z } from "zod";
 import {
 	BadRequestException,
@@ -268,6 +268,11 @@ export async function record(
 		validateWorkers(d.workers, job.lead, job.assistant);
 		await assign(job.id, d.revision, d.workers);
 		const old = job.workers ?? [];
+		if (enabled("free-alerts"))
+			await c.query(
+				"update showroom_ops.delivery set status='Cancelled',reason='Work reassigned' where assigned_job=$1 and recipient=any($2::uuid[]) and status in ('Queued','Retry')",
+				[job.id, old.filter((id) => !d.workers.includes(id))],
+			);
 		await enqueue(
 			c,
 			u,
@@ -486,6 +491,7 @@ export async function record(
 				),
 			);
 		}
+		if (id) await customerNotice(c, u, id, d.kind);
 		if (d.kind === "complete") await enqueue(c, u, d.reference, "Completed");
 		await audit(c, u, `${kind}.record.${row.rows[0].id}`);
 		return { ok: true, id: row.rows[0].id };

@@ -38,7 +38,46 @@ for (const [url, origin, status] of [
 }
 assert.equal(sent, 2);
 assert.equal((await app.fetch(new Request(o), {})).status, 503);
-console.log("Proxy unit checks passed");
+const alias = "https://monsterthecarworld.pages.dev";
+for (const site of [o, alias]) {
+	let count = 0;
+	globalThis.fetch = async (url, opts) => {
+		count++;
+		assert.equal(url.origin, ORIGIN_URL);
+		assert.equal(opts.headers.get("origin"), o);
+		return new Response(null, {
+			status: 303,
+			headers: { location: o + "/staff?next=1" },
+		});
+	};
+	for (const origin of [
+		site === o ? alias : o,
+		"null",
+		"https://other.invalid",
+		undefined,
+	]) {
+		const denied = await app.fetch(
+			new Request(site + "/api/v1/auth/login", {
+				method: "POST",
+				headers: origin ? { origin } : {},
+			}),
+			env,
+		);
+		assert.equal(denied.status, 403);
+	}
+	assert.equal(count, 0);
+	const redirect = await app.fetch(
+		new Request(site + "/api/v1/auth/login", {
+			method: "POST",
+			headers: { origin: site },
+		}),
+		env,
+	);
+	assert.equal(redirect.status, 303);
+	assert.equal(redirect.headers.get("location"), site + "/staff?next=1");
+	assert.equal(count, 1);
+}
+console.log("Both production hosts passed origin, redirect and proxy checks");
 
 const navigation = new Request(o + "/showroom", {
 	headers: { accept: "text/html" },

@@ -4,14 +4,14 @@ import { strict as assert } from "node:assert";
 import { randomUUID as id } from "node:crypto";
 import { record, placeOrder } from "../apps/identity/operations";
 import { showroom } from "../apps/identity/showroom";
-import { alertTeam } from "../apps/identity/alerts";
+import { accountCreated, alertTeam } from "../apps/identity/alerts";
 async function run() {
 	// biome-ignore lint/suspicious/noUndeclaredEnvVars: standalone local test outside Turbo
 	const url = process.env.DATABASE_URL;
 	assert(url);
 	assert(["localhost", "127.0.0.1"].includes(new URL(url).hostname));
 	process.env.SHOWROOM_FEATURES =
-		"referrals,commissions,tasks,notifications,quotes,sharing,email,sms,whatsapp";
+		"referrals,commissions,tasks,notifications,quotes,sharing,email,sms,whatsapp,free-alerts,push";
 	const pool = new Pool({ connectionString: url }),
 		c = await pool.connect();
 	try {
@@ -51,6 +51,7 @@ async function run() {
 			);
 			return {
 				id: member,
+				email: principal + "@example.test",
 				org,
 				branch,
 				role,
@@ -61,7 +62,13 @@ async function run() {
 		}
 		const admin = await actor("Owner"),
 			worker = await actor("Technician"),
-			client = { ...admin, id: customer, role: "Customer", permissions: [] };
+			client = {
+				...admin,
+				email: customer + "@example.test",
+				id: customer,
+				role: "Customer",
+				permissions: [],
+			};
 		await c.query(
 			"insert into identity_service.customer(id,org,branch,email,name,password) values($1,$2,$3,$4,'Test customer','disabled')",
 			[customer, org, branch, customer + "@example.test"],
@@ -72,6 +79,34 @@ async function run() {
 			[org, branch],
 		);
 		const write = (body: object, u = admin) => showroom(c, u, "write", body);
+		const policy = {
+			assignmentPush: true,
+			assignmentEmail: false,
+			completionEmail: true,
+			accountEmail: true,
+		};
+		const change = { action: "deliveryPolicy", policy };
+		await assert.rejects(write(change, worker));
+		await assert.rejects(write(change, client));
+		const subscribe = (
+			actor: typeof worker,
+			session: string,
+			token: string | null,
+		) => showroom(c, actor, "write", { action: "notifyPush", token }, session);
+		await assert.rejects(subscribe(worker, "mobile", "a".repeat(65)));
+		await accountCreated(c, admin, customer, client.email, true);
+		assert.equal(
+			(await c.query("select * from showroom_ops.delivery")).rowCount,
+			0,
+		);
+		await write(change);
+		await accountCreated(c, admin, customer, client.email, true);
+		await accountCreated(c, admin, worker.id, worker.email, false);
+		await subscribe(worker, "mobile", "a".repeat(65));
+		await subscribe(worker, "laptop", "b".repeat(65));
+		await subscribe(worker, "tablet", "c".repeat(65));
+		await subscribe(admin, "other", "d".repeat(65));
+		await assert.rejects(subscribe(client, "customer", "e".repeat(65)));
 		const partner = await write({
 			action: "partner",
 			data: {
@@ -110,6 +145,35 @@ async function run() {
 			revision: 0,
 			workers: [worker.id],
 		});
+		await c.query("savepoint reassignment_test");
+		await alertTeam(c, admin, job, "Assigned", [worker.id]);
+		assert.equal(
+			(
+				await c.query(
+					"select * from showroom_ops.delivery where channel='Push' and status='Queued'",
+				)
+			).rowCount,
+			3,
+		);
+		await record(c, admin, { kind: "workers", job, revision: 1, workers: [] });
+		assert.equal(
+			(
+				await c.query(
+					"select * from showroom_ops.delivery where channel='Push' and status='Queued'",
+				)
+			).rowCount,
+			0,
+		);
+		await alertTeam(c, admin, job, "Assigned", [worker.id]);
+		assert.equal(
+			(
+				await c.query(
+					"select * from showroom_ops.delivery where channel='Push' and status='Queued'",
+				)
+			).rowCount,
+			0,
+		);
+		await c.query("rollback to reassignment_test");
 		const tasks = await showroom(c, worker, "tasks");
 		assert(tasks && "work" in tasks && tasks.work?.length === 1);
 		await write(
@@ -201,6 +265,87 @@ async function run() {
 			).rowCount,
 			1,
 		);
+		const inbox = await showroom(c, client, "inbox");
+		assert(Array.isArray(inbox));
+		assert.deepEqual(inbox.map((x) => x.event).sort(), [
+			"Booking confirmed",
+			"Completed",
+			"Invoice generated",
+			"Payment received",
+		]);
+		await write({ action: "read", seen: true }, client);
+		assert.equal(
+			(
+				await c.query(
+					"select count(*)::int as n from showroom_ops.customer_notice where seen",
+				)
+			).rows[0].n,
+			4,
+		);
+		assert.equal(
+			(await c.query("select * from showroom_ops.notice where seen")).rowCount,
+			0,
+		);
+		const external = (
+			await c.query(
+				"select * from showroom_ops.delivery where external_route is not null",
+			)
+		).rows;
+		assert.equal(
+			external.filter((x) => x.event === "Account created").length,
+			2,
+		);
+		assert.equal(
+			external.filter((x) => x.external_route === "customer").length,
+			1,
+		);
+		const pushed = external.filter((x) => x.channel === "Push");
+		assert.equal(pushed.length, 3);
+		assert.equal(new Set(pushed.map((x) => x.address)).size, 3);
+		assert(
+			pushed.every((x) => x.recipient === worker.id && x.event === "Assigned"),
+		);
+		assert(
+			!external.some((x) => x.channel === "Email" && x.event === "Assigned"),
+		);
+		assert(
+			external.some(
+				(x) =>
+					x.channel === "Email" &&
+					x.recipient === admin.id &&
+					x.event === "Task completed",
+			),
+		);
+		await subscribe(worker, "laptop", null);
+		assert.equal(
+			(
+				await c.query(
+					"select * from showroom_ops.destination where recipient=$1",
+					[worker.id],
+				)
+			).rowCount,
+			2,
+		);
+		await write({ ...change, policy: { ...policy, assignmentEmail: true } });
+		await alertTeam(c, admin, job, "Reassigned", [worker.id]);
+		assert.equal(
+			(
+				await c.query(
+					"select * from showroom_ops.delivery where event='Reassigned' and channel='Email' and recipient=$1",
+					[worker.id],
+				)
+			).rowCount,
+			1,
+		);
+		await write({ ...change, policy: { ...policy, assignmentPush: false } });
+		assert.equal(
+			(
+				await c.query(
+					"select * from showroom_ops.delivery where channel='Push' and status='Queued'",
+				)
+			).rowCount,
+			0,
+		);
 		await showroom(c, worker, "inbox");
 		await showroom(c, admin, "settings");
 		const quote = id();
@@ -257,6 +402,14 @@ async function run() {
 		await c.query("select set_config('studio.branch',$1,true)", [id()]);
 		assert.equal(
 			(await c.query("select * from showroom_ops.quote")).rowCount,
+			0,
+		);
+		assert.equal(
+			(await c.query("select * from showroom_ops.destination")).rowCount,
+			0,
+		);
+		assert.equal(
+			(await c.query("select * from showroom_ops.customer_notice")).rowCount,
 			0,
 		);
 		console.log("Showroom DB checks passed");

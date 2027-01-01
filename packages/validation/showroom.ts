@@ -44,7 +44,32 @@ export const partner = z
 			!["Dealership", "Showroom partner"].includes(p.type) ||
 			(p.branch && p.company),
 	);
+export const deliveryPolicy = z.strictObject({
+	accountEmail: z.boolean(),
+	assignmentEmail: z.boolean(),
+	completionEmail: z.boolean(),
+	assignmentPush: z.boolean(),
+});
+export const inboxOnly = {
+	accountEmail: false,
+	assignmentEmail: false,
+	completionEmail: false,
+	assignmentPush: false,
+};
 export const actions = z.discriminatedUnion("action", [
+	z.strictObject({
+		action: z.literal("deliveryPolicy"),
+		policy: deliveryPolicy,
+	}),
+	z.strictObject({
+		action: z.literal("notifyPush"),
+		token: z
+			.string()
+			.min(40)
+			.max(2048)
+			.regex(/^[A-Za-z0-9_:-]+$/)
+			.nullable(),
+	}),
 	z.strictObject({
 		action: z.literal("partner"),
 		id: id.optional(),

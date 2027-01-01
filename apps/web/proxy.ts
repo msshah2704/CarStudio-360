@@ -6,6 +6,12 @@ export function proxy(request: NextRequest) {
 	const dev = process.env.NODE_ENV === "development";
 	const policy = [
 		"default-src 'self'",
+		"worker-src 'self'",
+		...(process.env.NEXT_PUBLIC_FIREBASE_APP_ID
+			? [
+					"connect-src 'self' https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com",
+				]
+			: []),
 		`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
 		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: blob: https:",

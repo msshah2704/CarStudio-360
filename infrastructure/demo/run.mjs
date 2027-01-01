@@ -10,7 +10,7 @@ if (!/^[a-f0-9]{64}$/.test(k.edge)) throw Error("Invalid edge configuration");
 const host = "carstudio-360.pages.dev";
 const WEB_ORIGIN = "https://" + host;
 const SHOWROOM_FEATURES =
-	"referrals,commissions,tasks,notifications,quotes,sharing,email,sms,whatsapp";
+	"referrals,commissions,tasks,notifications,quotes,sharing,email,sms,whatsapp,free-alerts";
 const base = "http://127.0.0.1:";
 const services = {
 	identity: {

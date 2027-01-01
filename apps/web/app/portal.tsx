@@ -497,7 +497,10 @@ export default function Portal({ kind }: { kind: Kind }) {
 			) : user && !admin && kind === "customer" ? (
 				<>
 					{customer ? (
-						<CustomerAccount quotes={has("quotes")} />
+						<CustomerAccount
+							quotes={has("quotes")}
+							alerts={has("notifications") && has("free-alerts")}
+						/>
 					) : (
 						<Configurator features={user?.features} canOrder={user.canOrder} />
 					)}
@@ -717,9 +720,9 @@ export default function Portal({ kind }: { kind: Kind }) {
 							</Link>
 						</div>
 					) : view === "inbox" ? (
-						<Inbox admin={!!admin} />
+						<Inbox admin={!!admin} alerts={has("free-alerts")} />
 					) : view === "settings" && admin ? (
-						<Settings />
+						<Settings alerts={has("free-alerts")} />
 					) : view === "tasks" ? (
 						<Tasks admin={!!admin} />
 					) : view === "quotes" ? (
