@@ -327,14 +327,14 @@ class Api {
 	) {
 		return authorized(req, "workspace.read", async (c, u) => {
 			await scope(c, u);
-			return showroom(c, u, req.params.section);
+			return showroom(c, u, req.params.section, undefined, digest(token(req)));
 		});
 	}
 	@Post("showroom") showroomWrite(@Req() req: Submission) {
 		check(req);
 		return authorized(req, "workspace.read", async (c, u) => {
 			await scope(c, u);
-			return showroom(c, u, "write", req.body);
+			return showroom(c, u, "write", req.body, digest(token(req)));
 		});
 	}
 	@Get("operations") operations(@Req() req: Submission) {
@@ -586,6 +586,10 @@ class Api {
 			name: u.name,
 			role: u.role,
 			showroom: u.showroom,
+			competition:
+				process.env.DEMO_HOST === "render" &&
+				!!process.env.PUBLIC_SHOWROOM_ID &&
+				u.branch !== process.env.PUBLIC_SHOWROOM_ID,
 			permissions: u.permissions,
 			canOrder: await orderAccess(c, u),
 			features: (process.env.SHOWROOM_FEATURES ?? "").split(","),
@@ -639,6 +643,13 @@ class Api {
 	) {
 		check(req);
 		await authorized(req, "workspace.read", async (c, u) => {
+			if (enabled("free-alerts")) {
+				await scope(c, u);
+				await c.query(
+					"delete from showroom_ops.destination where recipient=$1 and session_tag=$2 and channel='Push'",
+					[u.id, digest(token(req))],
+				);
+			}
 			if (u.role === "Customer") {
 				await c.query(
 					"delete from identity_service.customer_session where digest=$1",

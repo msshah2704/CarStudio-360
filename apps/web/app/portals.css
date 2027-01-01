@@ -302,3 +302,58 @@
 .studio div.ticket a {
 	text-decoration: underline;
 }
+.studio .entry {
+	grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr);
+	gap: clamp(24px, 4vw, 72px);
+	align-items: center;
+}
+.studio .entry .login {
+	width: min(100%, 480px);
+	background: var(--surface);
+	border-radius: 20px;
+	border: 1px solid var(--line);
+	padding: clamp(20px, 3vw, 44px);
+	box-shadow: var(--shadow);
+}
+.studio .entry .login h1 {
+	font-size: clamp(30px, 2.6vw, 44px);
+	font-weight: 650;
+	line-height: 1.1;
+	letter-spacing: -0.04em;
+}
+.studio .entry .login label {
+	font-weight: 550;
+	line-height: 1.4;
+}
+.studio .entry .scene {
+	align-self: stretch;
+}
+.studio .entry .scene h2 {
+	font-size: var(--display);
+	letter-spacing: -0.05em;
+	line-height: 1.05;
+	margin-block: 12px;
+}
+.studio .entry .login :is(button, input) {
+	min-height: var(--control);
+}
+.studio .entry .login [role="alert"] {
+	padding: 12px;
+	border: 1px solid #924834;
+	background: #401b18;
+	border-radius: var(--radius);
+}
+@media (max-width: 767px) {
+	.studio .entry,
+	.studio .entry.customerEntry {
+		display: block;
+		min-height: 0;
+	}
+	.studio .entry .login {
+		margin: 16px auto;
+		padding: clamp(16px, 5vw, 32px);
+	}
+	.studio .entry .scene {
+		display: none;
+	}
+}

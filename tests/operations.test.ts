@@ -366,11 +366,29 @@ it("validates logo content, checks branding versions and audits the change", asy
 	).rejects.toThrow();
 	await expect(saveBrand(c, u, { ...brand, version: 1 })).rejects.toThrow();
 	expect(writes).toHaveLength(0);
+	await expect(
+		saveBrand(c, u, { ...brand, logoSize: "huge" }),
+	).rejects.toThrow();
+	await expect(
+		saveBrand(c, u, { ...brand, showName: "false" }),
+	).rejects.toThrow();
 	await expect(saveBrand(c, u, brand)).resolves.toEqual({
 		...brand,
 		version: 1,
 	});
 	expect(writes[1]).toEqual(["org", "branch", "admin", "branding.update"]);
+	for (const logoSize of [23, 161, 44.5])
+		await expect(saveBrand(c, u, { ...brand, logoSize })).rejects.toThrow();
+	const display = {
+		name: "",
+		logo: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+		logoSize: 94,
+		showName: false,
+	};
+	expect(await saveBrand(c, u, { ...brand, ...display })).toMatchObject(
+		display,
+	);
+	expect(writes[2][2]).toMatchObject(display);
 });
 
 it("assigns multiple active workers without sharing revenue or changing a completed team", async () => {
@@ -489,4 +507,20 @@ it("keeps failed and simulated deliveries distinct from confirmed delivery", asy
 	await dispatch(pool, ["sms"]);
 	await dispatch(pool, []);
 	expect(writes.map((r) => r[1])).toEqual(["Simulated", "Failed", "Cancelled"]);
+});
+
+it("uses the new default name and keeps logo-only and custom branding", async () => {
+	const { displayBrand, defaults } = await import("../apps/web/app/brand-data");
+	expect(displayBrand(defaults).name).toBe("MonsterTheCarWorld");
+	const logoOnly = {
+		name: "MONSTER THE CAR WORLD",
+		version: 1,
+		showName: false,
+		logo: "logo",
+	};
+	expect(displayBrand(logoOnly)).toEqual({ ...logoOnly, name: defaults.name });
+	expect(displayBrand({ ...logoOnly, name: "Jury Studio" }).name).toBe(
+		"Jury Studio",
+	);
+	expect(displayBrand({ ...logoOnly, name: "" }).showName).toBe(false);
 });

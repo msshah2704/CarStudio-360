@@ -22,8 +22,8 @@ try {
 		if (width === 320)
 			await page.route("**/generated/wheel.js", (route) => route.abort());
 		await page.goto("/");
-		await page.getByLabel("Copper concept finish").click();
-		await expect(page.locator(".coupe")).toHaveAttribute("data-tone", "2");
+		await expect(page.getByLabel(/concept finish/i)).toHaveCount(0);
+		await expect(page.locator('.studyBar a[href="/showroom"]')).toBeVisible();
 		await page.waitForTimeout(1050);
 		await check("cover");
 		const stage = page.locator(".rimStage");

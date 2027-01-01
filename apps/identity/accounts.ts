@@ -1,13 +1,15 @@
-import { z } from "zod";
+import { randomBytes } from "node:crypto";
 import {
 	BadRequestException,
 	ConflictException,
 	ForbiddenException,
 } from "@nestjs/common";
 import type { PoolClient } from "pg";
+import { z } from "zod";
 import { digest, hash } from "../../packages/db/security";
+import { accountCreated, enabled } from "./alerts";
 import { login } from "../../packages/validation";
-import { randomBytes } from "node:crypto";
+
 type Member = { id: string; org: string; branch: string };
 export const invitation = z.strictObject({
 	kind: z.literal("customer"),
@@ -80,6 +82,7 @@ export function createStaff(
 			[u.org, u.branch, employee.id],
 		);
 		if (!result.rowCount) throw new ConflictException();
+		await accountCreated(c, u, result.rows[0].id, d.email, false);
 	});
 }
 export async function register(c: PoolClient, d: z.infer<typeof registration>) {
@@ -93,8 +96,8 @@ export async function register(c: PoolClient, d: z.infer<typeof registration>) {
 	if (!ticket) throw new ForbiddenException();
 	const { org, branch, issuer } = ticket;
 	return unique(async () => {
-		await c.query(
-			"insert into identity_service.customer(org,branch,email,name,password) values($1,$2,$3,$4,$5)",
+		const created = await c.query(
+			"insert into identity_service.customer(org,branch,email,name,password) values($1,$2,$3,$4,$5) returning id",
 			[org, branch, d.email, d.name, await hash(d.password)],
 		);
 		await c.query(
@@ -104,6 +107,13 @@ export async function register(c: PoolClient, d: z.infer<typeof registration>) {
 		await c.query(
 			"insert into audit(org,branch,member,action) values($1,$2,$3,'register.customer')",
 			[org, branch, issuer],
+		);
+		await accountCreated(
+			c,
+			{ org, branch, id: issuer },
+			created.rows[0].id,
+			d.email,
+			true,
 		);
 		await c.query(
 			"update identity_service.invite set used=now() where digest=$1",
@@ -120,14 +130,12 @@ union all select id,false,false,name,email,active,'customer','Customer' from ide
 		)
 	).rows;
 }
-const edit = toggle
-	.omit({ active: true })
-	.extend({
-		name: staffDetails.shape.name,
-		email: login.shape.email,
-		role: z.string().max(50),
-		previousRole: z.string().max(50),
-	});
+const edit = toggle.omit({ active: true }).extend({
+	name: staffDetails.shape.name,
+	email: login.shape.email,
+	role: z.string().max(50),
+	previousRole: z.string().max(50),
+});
 export async function changeAccess(c: PoolClient, u: Member, body: unknown) {
 	const parsed = z.union([toggle, edit]).safeParse(body);
 	if (!parsed.success) throw new BadRequestException();
@@ -157,6 +165,27 @@ export async function changeAccess(c: PoolClient, u: Member, body: unknown) {
 		(customer || !a.enrolled || !["Owner", "Administrator"].includes(role))
 	)
 		throw new ForbiddenException();
+	if (!customer && active && (changed || !a.active)) {
+		// Serialize promotions and restorations across branches. A person with
+		// multiple showroom memberships occupies only one administrator seat.
+		await c.query("select pg_advisory_xact_lock(hashtextextended($1,1))", [
+			u.org,
+		]);
+		const seats = await c.query(
+			`select count(distinct m.employee_id)::int as used
+			 from membership m
+			 join role_permission p on p.org=m.org and p.role_id=m.role_id
+			 where m.org=$1 and m.active and p.code='accounts.manage'
+			   and m.employee_id <> (select employee_id from membership
+			     where org=$1 and branch=$2 and id=$3)
+			   and exists (select 1 from role r join role_permission rp
+			     on rp.org=r.org and rp.role_id=r.id
+			     where r.org=$1 and r.name=$4 and rp.code='accounts.manage')`,
+			[u.org, u.branch, id, role],
+		);
+		if (seats.rows[0].used >= 3)
+			throw new ConflictException("Maximum of three active administrators.");
+	}
 	let revoke = !active || changed;
 	if ("name" in d) {
 		if (d.previousRole !== a.role) throw new ConflictException();
@@ -226,6 +255,16 @@ export async function changeAccess(c: PoolClient, u: Member, body: unknown) {
 		],
 	);
 	if (revoke) {
+		if (enabled("free-alerts")) {
+			await c.query("delete from showroom_ops.destination where recipient=$1", [
+				id,
+			]);
+			await c.query(
+				"update showroom_ops.delivery set status='Cancelled',reason='Account access changed' where recipient=$1 and external_route is not null and status in ('Queued','Retry')",
+				[id],
+			);
+		}
+
 		await c.query(
 			customer
 				? "delete from identity_service.customer_session where account=$1"

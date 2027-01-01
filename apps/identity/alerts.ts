@@ -68,6 +68,10 @@ where j.org=$1 and j.branch=$2 and j.id=$3 and j.kind='job' and
 				[u.org, u.branch, r.id, event, job, body],
 			)
 		).rows[0];
+		if (enabled("free-alerts")) {
+			await queueWork(c, u, r.id, r.email, event, job);
+			continue;
+		}
 		for (const channel of settings.via) {
 			const address =
 				channel === "Email"
@@ -154,4 +158,106 @@ export async function drain(c: PoolClient) {
 			await c.query("release fanout");
 		}
 	}
+}
+
+type Sender = { org: string; branch: string; id: string };
+async function policy(c: PoolClient, u: Sender) {
+	return (
+		await c.query(
+			"select data from showroom_ops.preference where org=$1 and branch=$2 and subject='delivery-policy'",
+			[u.org, u.branch],
+		)
+	).rows[0]?.data;
+}
+async function queueEmail(
+	c: PoolClient,
+	u: Sender,
+	recipient: string,
+	email: string,
+	event: string,
+	customer: boolean,
+	job: string | null,
+) {
+	if (!enabled("email")) return;
+	await c.query(
+		`insert into showroom_ops.delivery(org,branch,request,recipient,actor,channel,event,address,body,external_route,assigned_job)
+ values($1,$2,gen_random_uuid(),$3,$4,'Email',$5,$6,'Account update',$7,$8)`,
+		[
+			u.org,
+			u.branch,
+			recipient,
+			u.id,
+			event,
+			email,
+			customer ? "customer" : "team",
+			job,
+		],
+	);
+}
+export async function accountCreated(
+	c: PoolClient,
+	u: Sender,
+	recipient: string,
+	email: string,
+	customer: boolean,
+) {
+	if (!enabled("notifications") || !enabled("free-alerts")) return;
+	if ((await policy(c, u))?.accountEmail)
+		await queueEmail(c, u, recipient, email, "Account created", customer, null);
+}
+async function queueWork(
+	c: PoolClient,
+	u: Sender,
+	recipient: string,
+	email: string,
+	event: string,
+	job: string,
+) {
+	const rules = await policy(c, u);
+	if (event === "Task completed" && rules?.completionEmail)
+		await queueEmail(c, u, recipient, email, event, false, null);
+	if (event !== "Assigned" && event !== "Reassigned") return;
+	if (rules?.assignmentEmail)
+		await queueEmail(c, u, recipient, email, event, false, job);
+	if (!rules?.assignmentPush || !enabled("push")) return;
+	await c.query(
+		`insert into showroom_ops.delivery(org,branch,request,recipient,actor,channel,event,address,body,external_route,assigned_job)
+ select org,branch,gen_random_uuid(),recipient,$4,'Push',$5,device::text,'Work assigned','team',$6
+ from showroom_ops.destination where org=$1 and branch=$2 and recipient=$3 and channel='Push' and not customer`,
+		[u.org, u.branch, recipient, u.id, event, job],
+	);
+}
+const messages = {
+	job: ["Booking confirmed", "Your workshop booking has been recorded."],
+	complete: ["Completed", "Your vehicle service is complete."],
+	invoice: [
+		"Invoice generated",
+		"Your invoice is available under Billing & invoices.",
+	],
+	payment: ["Payment received", "A payment was recorded against your invoice."],
+};
+export async function customerNotice(
+	c: PoolClient,
+	u: Actor,
+	id: string,
+	kind: string,
+) {
+	if (
+		!enabled("free-alerts") ||
+		!enabled("notifications") ||
+		!Object.hasOwn(messages, kind)
+	)
+		return;
+	const [event, body] = messages[kind as keyof typeof messages];
+	await c.query("savepoint customer_alert");
+	try {
+		await c.query(
+			"insert into showroom_ops.customer_notice(org,branch,recipient,event,body) select org,branch,id,$4,$5 from identity_service.customer where org=$1 and branch=$2 and id=$3 and active",
+			[u.org, u.branch, id, event, body],
+		);
+	} catch {
+		await c.query("rollback to customer_alert");
+		console.warn("Customer notification unavailable. Check the record audit.");
+	}
+	await c.query("release customer_alert");
 }

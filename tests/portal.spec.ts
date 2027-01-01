@@ -66,6 +66,77 @@ test("registration directs users to issued codes and keeps sign-in URL in sync",
 	await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
+test("public header stays consistent across customer pages", async ({
+	page,
+}) => {
+	await page.route("**/api/v1/**", (route) =>
+		route.request().url().endsWith("/me")
+			? route.fulfill({ status: 401, json: {} })
+			: route.fulfill({ json: [] }),
+	);
+	await page.setViewportSize({ width: 1728, height: 940 });
+	const nav = page.getByRole("navigation", { name: "Main menu" });
+	const account = page.locator(".homeAccount");
+	let initial: Awaited<ReturnType<typeof nav.boundingBox>> = null;
+	for (const path of [
+		"/",
+		"/about",
+		"/showroom",
+		"/gallery",
+		"/reviews",
+		"/contact",
+		"/customer",
+	]) {
+		await page.goto(path);
+		await expect(account.getByRole("link")).toHaveText(["Sign in", "Sign up"]);
+		await expect(
+			nav.locator(":scope > a:visible, :scope > details > summary"),
+		).toHaveText([
+			"Home",
+			"About",
+			"Showroom",
+			"Gallery",
+			"Reviews",
+			"More",
+			"Contact us",
+		]);
+		if (path !== "/customer")
+			await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
+				"href",
+				path,
+			);
+		const box = await nav.boundingBox();
+		initial ??= box;
+		expect(box).toEqual(initial);
+		await nav.locator("summary").click();
+		await expect(nav.getByRole("link", { name: "Services" })).toHaveAttribute(
+			"href",
+			"/#services",
+		);
+		await expect(nav.getByRole("link", { name: "Blog" })).toHaveAttribute(
+			"href",
+			"/#blog",
+		);
+		await nav.locator("summary").press("Escape");
+		for (const [width, height] of [
+			[320, 720],
+			[667, 375],
+			[768, 1024],
+			[1024, 768],
+			[1280, 800],
+			[1440, 900],
+			[1920, 1080],
+			[2560, 1440],
+		]) {
+			await page.setViewportSize({ width, height });
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+				path,
+			).toBeLessThanOrEqual(width);
+		}
+		await page.setViewportSize({ width: 1728, height: 940 });
+	}
+});
 test("main menu follows the session role across showroom and portal pages", async ({
 	page,
 }) => {
@@ -106,14 +177,28 @@ test("main menu follows the session role across showroom and portal pages", asyn
 			).toBeLessThanOrEqual(width);
 		}
 	}
-	const menu = async (names: string[]) => {
+	const menu = async (names: string[], portal = true) => {
 		await checkWidth();
+		const toggle = page.getByRole("button", { name: "Site menu", exact: true });
+		if (portal) {
+			await expect(page.locator("#portalMenu a").first()).toBeAttached();
+			await expect(toggle).toBeVisible();
+			if ((await toggle.getAttribute("aria-expanded")) === "false")
+				await toggle.click();
+		}
 		await expect(links).toHaveText(names);
 		expect(
 			await page.evaluate(() => document.body.scrollWidth),
 		).toBeLessThanOrEqual(360);
 	};
-	const customer = ["Showroom", "About Us", "Contact Us", "Gallery", "Reviews"];
+	const customer = [
+		"Home",
+		"Showroom",
+		"About Us",
+		"Contact Us",
+		"Gallery",
+		"Reviews",
+	];
 	const admin = [...customer, "Customer", "Staff", "Admin"];
 	async function checkHome(target: string) {
 		await page.goto("/");
@@ -129,6 +214,11 @@ test("main menu follows the session role across showroom and portal pages", asyn
 	await checkHome("/admin");
 	await page.goto("/admin");
 	await menu(admin);
+	await links.first().press("Escape");
+	const toggle = page.getByRole("button", { name: "Site menu", exact: true });
+	await expect(toggle).toBeFocused();
+	await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	await toggle.click();
 	await links.filter({ hasText: "Staff" }).click();
 	await expect(page).toHaveURL("/staff");
 	await menu(admin);
@@ -157,15 +247,24 @@ test("main menu follows the session role across showroom and portal pages", asyn
 	await page.goto("/staff");
 	await expect(page).toHaveURL("/customer");
 	await menu(customer);
-	for (const title of customer) {
-		await links.filter({ hasText: title }).click();
+	for (const title of customer.slice(1)) {
+		const path = "/" + title.split(" ")[0].toLowerCase();
+		await page.locator(`header nav a[href="${path}"]`).click();
+		await expect(page).toHaveURL(path);
+		await page.getByRole("button", { name: "Menu", exact: true }).click();
 		await expect(
 			page.getByRole("heading", {
 				name: title === "Showroom" ? "Choose your car." : title,
 				exact: true,
 			}),
 		).toBeVisible();
-		await menu(customer);
+		await menu(
+			["Home", "About", "Showroom", "Gallery", "Reviews", "Contact us"],
+			false,
+		);
+		await expect(
+			page.locator('header nav [aria-current="page"]'),
+		).toHaveAttribute("href", path);
 		if (title === "Gallery")
 			await expect(page.locator(".models .photo")).toHaveCount(6);
 	}

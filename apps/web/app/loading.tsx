@@ -7,5 +7,9 @@ export function Loading({ children }: { children: string }) {
 	);
 }
 export default function RouteLoading() {
-	return <Loading>Loading…</Loading>;
+	return (
+		<span className="routePending" role="status">
+			Loading…
+		</span>
+	);
 }

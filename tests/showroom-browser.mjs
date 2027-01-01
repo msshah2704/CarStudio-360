@@ -161,6 +161,7 @@ try {
 		jobs: ".workRow",
 		billing: ".ledgerTools",
 		customers: ".scrollTable",
+		employees: ".scrollTable",
 		quotes: ".opsCard",
 		settings: ".opsCard",
 		inbox: ".opsCard",
@@ -206,9 +207,18 @@ try {
 			if (process.argv.includes("--capture") && width === 1366)
 				await page.screenshot({ path: "/tmp/" + engine + key + ".png" });
 		}
-		if (key === "customers") {
+		if (key === "customers" || key === "employees") {
+			await page.setViewportSize({ width: 320, height: 740 });
+			const table = page.locator(".scrollTable");
+			await expect(table).toHaveAttribute("data-compact", "true");
 			await button("All columns").click();
+			await expect(table).toHaveAttribute("data-compact", "false");
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth),
+			).toBeLessThanOrEqual(320);
 			await button("Compact view").click();
+			await expect(table).toHaveAttribute("data-compact", "true");
+			await page.setViewportSize({ width: 2560, height: 900 });
 		}
 		if (key === "jobs") {
 			await page.locator(".finishJob summary").click();

@@ -23,8 +23,15 @@
 	--muted: #b4bdc9;
 	--accent: #ff802e;
 	--accent-hover: #ffa564;
-	--body-size: 14px;
-	--title-size: clamp(24px, 2.2vw, 32px);
+	--body-size: clamp(14px, 0.82vw, 16px);
+	--title-size: clamp(26px, 2.3vw, 40px);
+	--display: clamp(36px, 4.4vw, 68px);
+	--eyebrow: 650 12px / 1.5 system-ui;
+	--shadow: 0 12px 36px #0003;
+	--highlight: #edbc82;
+	--sheet: #101a22;
+	--paper: #f4f1e9;
+	--gap: clamp(12px, 1.25vw, 24px);
 	--drawer-shadow: 12px 0 40px #0006;
 	--ease: 150ms ease-out;
 }
@@ -52,5 +59,58 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--ease: 0s;
+	}
+}
+:where(input, textarea, select, button, a, summary) {
+	scroll-margin-block: 5rem;
+	touch-action: manipulation;
+}
+:where(button, a) svg {
+	flex-shrink: 0;
+	stroke-width: 1.8;
+}
+:where(button, a, summary):focus-visible {
+	outline-offset: 3px;
+}
+@media (max-width: 767px), (pointer: coarse) {
+	:is(.studio, .catalog, main)
+		:is(
+			input:not([type="checkbox"], [type="radio"], [type="range"]),
+			select,
+			textarea
+		) {
+		font-size: 16px;
+		min-height: var(--control);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		scroll-behavior: auto !important;
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	dialog[open] {
+		animation: openPanel 0.18s ease-out;
+	}
+	@keyframes openPanel {
+		from {
+			opacity: 0.1;
+			translate: 0 6px;
+		}
+	}
+	button:enabled:active {
+		filter: brightness(0.9);
+	}
+}
+@media (min-width: 1920px) {
+	:root {
+		--public-max: clamp(1580px, 81vw, 2056px);
+		--workspace-max: min(93vw, 2280px);
+		--gutter: clamp(48px, 3vw, 80px);
 	}
 }

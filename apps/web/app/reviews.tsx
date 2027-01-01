@@ -5,7 +5,7 @@ import { cents, rupees } from "../../../packages/validation/operations";
 import { compress } from "./compress";
 import { CustomerInvoices } from "./customer-invoices";
 import { Loading } from "./loading";
-import { Quotes } from "./showroom";
+import { Inbox, Quotes } from "./showroom";
 import { api } from "./studio-api";
 import "./reviews.css";
 
@@ -96,11 +96,19 @@ function DetailsPanel() {
 		</section>
 	);
 }
-export function CustomerAccount({ quotes }: { quotes?: boolean }) {
+export function CustomerAccount({
+	quotes,
+	alerts,
+}: {
+	quotes?: boolean;
+	alerts?: boolean;
+}) {
 	const [tab, select] = useState(
-		quotes && new URLSearchParams(location.search).has("quote")
-			? "Quotations"
-			: "Customer details",
+		alerts && new URLSearchParams(location.search).get("section") === "inbox"
+			? "Notifications"
+			: quotes && new URLSearchParams(location.search).has("quote")
+				? "Quotations"
+				: "Customer details",
 	);
 	return (
 		<div className="reviewArea">
@@ -117,6 +125,7 @@ export function CustomerAccount({ quotes }: { quotes?: boolean }) {
 					"Billing & invoices",
 					"Reviews & feedback",
 					...(quotes ? ["Quotations"] : []),
+					...(alerts ? ["Notifications"] : []),
 				].map((t) => (
 					<button
 						type="button"
@@ -128,7 +137,9 @@ export function CustomerAccount({ quotes }: { quotes?: boolean }) {
 					</button>
 				))}
 			</nav>
-			{tab === "Customer details" ? (
+			{tab === "Notifications" && alerts ? (
+				<Inbox admin={false} customer alerts />
+			) : tab === "Customer details" ? (
 				<DetailsPanel />
 			) : tab === "Quotations" ? (
 				<Quotes customer />

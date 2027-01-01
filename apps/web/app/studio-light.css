@@ -199,8 +199,49 @@
 	accent-color: #ebbb81;
 }
 .garage .lightStudio .spinTools .choices button {
-	min-height: 40px;
+	min-height: 44px;
 }
 .garage .lightStudio .estimate {
 	scroll-margin-top: 80px;
+}
+.garage .lightStudio .choices button,
+.garage .lightStudio .extra .add button,
+.garage .lightStudio .zoom {
+	min-height: 44px;
+	min-width: 44px;
+}
+.garage .lightStudio .options {
+	scroll-padding-block: 16px;
+}
+.garage .lightStudio :is(.choices, .vehicleControls) {
+	row-gap: 8px;
+}
+@media (max-width: 767px) {
+	.garage .lightStudio .spinTools .choices {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+		gap: 4px;
+	}
+	.garage .lightStudio .spinTools .choices button {
+		width: 100%;
+		padding-inline: 4px;
+	}
+	.garage .lightStudio .extra {
+		overflow-wrap: anywhere;
+	}
+}
+@media (max-height: 500px), (max-width: 767px) {
+	.garage .lightStudio .estimateLink {
+		position: static;
+		margin-block: 8px;
+		justify-content: space-between;
+	}
+	.garage .lightStudio .options {
+		max-height: none;
+		overflow: visible;
+	}
+	.garage .lightStudio .spinOverlay[open] {
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
 }

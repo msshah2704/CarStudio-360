@@ -1,6 +1,6 @@
 import { Wordmark } from "./branding";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Plus, Search } from "lucide-react";
+import { ArrowLeft, Layers, Plus, Search } from "lucide-react";
 import { Button } from "../../../packages/ui";
 import {
 	fields,
@@ -9,6 +9,7 @@ import {
 	type Kind,
 	type Row,
 } from "../../../packages/validation/catalogue";
+import "./section-title.css";
 import "./catalogue.css";
 import { preview, samples } from "./demo/samples";
 type Result = {
@@ -20,6 +21,7 @@ const title = (r: Row) =>
 		.filter(Boolean)
 		.join(" · ");
 export default function Catalogue({
+	showroom,
 	permissions,
 	demo = false,
 	back,
@@ -169,14 +171,20 @@ export default function Catalogue({
 				)}
 				<Wordmark />
 			</header>
-			<h1>Catalogue</h1>
+			<div className="catalogTitle">
+				<Layers aria-hidden="true" />
+				<div>
+					<small>{showroom}</small>
+					<h1>Catalogue</h1>
+				</div>
+			</div>
 			{demo && (
 				<p>
 					Sample prices, stock and fitment. Switch vehicles to compare
 					accessories and service rates.
 				</p>
 			)}
-			<nav>
+			<nav aria-label="Catalogue categories">
 				{kinds.map((k) => (
 					<Button
 						key={k}

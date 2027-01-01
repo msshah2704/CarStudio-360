@@ -1,0 +1,40 @@
+.studio .workspaceHeading .sectionTitle,
+.catalog .catalogTitle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	padding-block: var(--space-2);
+	overflow-wrap: anywhere;
+}
+.sectionMark,
+.catalogTitle > svg {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 52px;
+	height: 52px;
+	color: var(--accent-hover);
+	border: 1px solid #67452b;
+	border-radius: var(--panel-radius);
+	background: #302119;
+}
+.catalogTitle > svg {
+	padding: 12px;
+}
+.workspaceHeading .sectionTitle > div {
+	min-width: 0;
+}
+.garage .workspaceHeading .sectionTitle h1,
+.catalog .catalogTitle h1 {
+	font-size: var(--title-size);
+	line-height: 1.18;
+	letter-spacing: -0.035em;
+	margin: 2px 0;
+}
+.studio .sectionTitle small,
+.catalogTitle small {
+	font: var(--eyebrow);
+	letter-spacing: 0.1em;
+	color: var(--accent-hover);
+	text-transform: uppercase;
+}

@@ -26,6 +26,7 @@ const identityRoutes = [
 		"quotes",
 		"referrals",
 		"inbox",
+		"destinations",
 		"settings",
 		"features",
 	].map((k) => "GET showroom/" + k),

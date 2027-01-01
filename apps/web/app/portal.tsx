@@ -3,11 +3,12 @@ import { ArrowRight, LayoutDashboard, LogOut, Search } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
 import { FeatureBoundary } from "./boundary";
+import { PublicHeader } from "./public-header";
 import { Branding, Wordmark } from "./branding";
 import Catalogue from "./catalogue";
 import { Configurator } from "./configurator";
 import { Inventory } from "./inventory-panel";
-import { Loading } from "./loading";
+import RouteLoading from "./loading";
 import { StaffCustomers } from "./staff-customers";
 import { api } from "./studio-api";
 import { ContactLinks, type Live, SiteEditor, StudioInfo } from "./studio-info";
@@ -17,6 +18,7 @@ import "./portals.css";
 import "./garage.css";
 import "./operations.css";
 import "./responsive.css";
+import "./section-title.css";
 import "./workspace.css";
 import "./dashboards.css";
 import "./customer-entry.css";
@@ -25,7 +27,9 @@ import { Operations } from "./operations";
 import { Referrals } from "./referrals";
 import { CustomerAccount, Reviews } from "./reviews";
 import { headings, Inbox, Quotes, Settings, Tasks } from "./showroom";
-import { Workspace } from "./workspace";
+import { StudioLinks } from "./studio-links";
+import { Menu, X, ShieldCheck } from "lucide-react";
+import { Workspace, WorkspaceTitle } from "./workspace";
 
 const titles = {
 	admin: "Admin",
@@ -48,6 +52,7 @@ const publicMenu: Kind[] = [
 const adminMenu: Kind[] = [...publicMenu, "customer", "staff", "admin"];
 const staffMenu: Kind[] = [...publicMenu, "staff"];
 type User = {
+	competition?: boolean;
 	features?: string[];
 	canOrder?: boolean;
 	email: string;
@@ -80,6 +85,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 		[busy, lock] = useState(true),
 		[error, report] = useState(""),
 		[message, notify] = useState("");
+	const [siteOpen, setSiteOpen] = useState(false);
 	const [revision, bump] = useState(0),
 		[editing, editAccount] = useState(""),
 		[otpOpen, showOtp] = useState(false),
@@ -355,7 +361,55 @@ export default function Portal({ kind }: { kind: Kind }) {
 			</FeatureBoundary>
 		);
 	}
-	return (
+	const shared = publicPage || (kind === "customer" && !user);
+	const staffIdentity =
+		user && !customer ? (
+			<span className="staffIdentity">
+				<b>{user.name}</b>
+				<small>
+					{user.competition ? "Competition" : isAdmin ? "Admin" : "Staff"}
+				</small>
+			</span>
+		) : null;
+	const sessionControls = user ? (
+		<div className="row sessionActions">
+			{!customer && has("notifications") && (
+				<Inbox compact admin={!!isAdmin} onOpen={() => setSiteOpen(false)} />
+			)}
+			<Link
+				href={`/${home}`}
+				title="Return to dashboard"
+				aria-label={`Return to dashboard for ${user.name}`}
+				onClick={() => {
+					if (home === kind && admin) navigate("overview");
+				}}
+			>
+				<LayoutDashboard size={18} />
+				{staffIdentity}
+				<span>
+					{customer
+						? "My account"
+						: user.name + " · " + (isAdmin ? "Admin" : user.role)}
+				</span>
+			</Link>
+			<button
+				aria-label="Sign out"
+				type="button"
+				className="quiet"
+				onClick={() =>
+					run(async () => {
+						await api("auth/logout", {}).catch((e) => {
+							if (e.message !== "401") throw e;
+						});
+						location.replace(`/${home}`);
+					})
+				}
+			>
+				<span>Sign out</span> <LogOut size={16} />
+			</button>
+		</div>
+	) : null;
+	const body = (
 		<div
 			className={user || publicPage ? "studio garage" : "studio"}
 			data-collection={
@@ -364,92 +418,77 @@ export default function Portal({ kind }: { kind: Kind }) {
 					: undefined
 			}
 		>
-			<header className="portalHeader">
-				<Link href="/">
-					<Wordmark />
-				</Link>
-				<nav aria-label="Main menu">
-					{ready &&
-						menu.map((k) => (
-							<Link
-								key={k}
-								className={activeKind === k ? "current" : ""}
-								aria-current={activeKind === k ? "page" : undefined}
-								href={
-									user && !isAdmin && !customer && k === "customer"
-										? "/staff?section=myCustomers"
-										: `/${k}`
-								}
-								onClick={(event) => {
-									if (user && !admin && kind === "staff" && k === "customer") {
-										event.preventDefault();
-										navigate("myCustomers");
-										return;
+			{!shared && (
+				<header className="portalHeader">
+					<Link href="/">
+						<Wordmark />
+					</Link>
+					<button
+						type="button"
+						aria-label="Site menu"
+						className="quiet portalToggle"
+						aria-expanded={siteOpen}
+						aria-controls="portalMenu"
+						onClick={() => setSiteOpen(!siteOpen)}
+					>
+						{siteOpen ? <X /> : <Menu />}
+					</button>
+					<nav
+						id="portalMenu"
+						data-open={siteOpen}
+						aria-label="Main menu"
+						onKeyDown={(event) => {
+							if (event.key === "Escape") {
+								setSiteOpen(false);
+								event.currentTarget.parentElement
+									?.querySelector<HTMLButtonElement>(".portalToggle")
+									?.focus();
+							}
+						}}
+					>
+						{ready && <Link href="/">Home</Link>}
+						{ready &&
+							menu.map((k) => (
+								<Link
+									key={k}
+									className={activeKind === k ? "current" : ""}
+									aria-current={activeKind === k ? "page" : undefined}
+									href={
+										user && !isAdmin && !customer && k === "customer"
+											? "/staff?section=myCustomers"
+											: `/${k}`
 									}
-									if (admin && kind === k)
-										navigate(
-											k === "staff"
-												? "employees"
-												: k === "customer"
-													? "customers"
-													: "overview",
-										);
-								}}
-							>
-								{titles[k]}
-							</Link>
-						))}
-				</nav>
-				<div className="row sessionActions">
-					{user && !customer && has("notifications") && (
-						<Inbox compact admin={!!isAdmin} />
-					)}
-					{user ? (
-						<>
-							<Link
-								href={`/${home}`}
-								title="Return to dashboard"
-								aria-label={`Return to dashboard for ${user.name}`}
-								onClick={() => {
-									if (home === kind && admin) navigate("overview");
-								}}
-							>
-								<LayoutDashboard size={18} />
-								<span>
-									{customer
-										? "My account"
-										: user.name + " · " + (isAdmin ? "Admin" : user.role)}
-								</span>
-							</Link>
-							<button
-								aria-label="Sign out"
-								type="button"
-								className="quiet"
-								onClick={() =>
-									run(async () => {
-										await api("auth/logout", {}).catch((e) => {
-											if (e.message !== "401") throw e;
-										});
-										location.replace(`/${home}`);
-									})
-								}
-							>
-								<span>Sign out</span> <LogOut size={16} />
-							</button>
-						</>
-					) : (
-						ready &&
-						publicPage && (
-							<Link className="cta" href="/customer">
-								Sign in
-							</Link>
-						)
-					)}
-				</div>
-				{publicPage && contact && <ContactLinks contact={contact} />}
-			</header>
+									onClick={(event) => {
+										setSiteOpen(false);
+										if (
+											user &&
+											!admin &&
+											kind === "staff" &&
+											k === "customer"
+										) {
+											event.preventDefault();
+											navigate("myCustomers");
+											return;
+										}
+										if (admin && kind === k)
+											navigate(
+												k === "staff"
+													? "employees"
+													: k === "customer"
+														? "customers"
+														: "overview",
+											);
+									}}
+								>
+									{titles[k]}
+								</Link>
+							))}
+					</nav>
+					{sessionControls}
+				</header>
+			)}
 			{!ready ? (
-				<Loading>Loading…</Loading>
+				<RouteLoading />
 			) : kind === "reviews" ? (
 				<>
 					<div className="collectionCover">
@@ -471,7 +510,10 @@ export default function Portal({ kind }: { kind: Kind }) {
 			) : user && !admin && kind === "customer" ? (
 				<>
 					{customer ? (
-						<CustomerAccount quotes={has("quotes")} />
+						<CustomerAccount
+							quotes={has("quotes")}
+							alerts={has("notifications") && has("free-alerts")}
+						/>
 					) : (
 						<Configurator features={user?.features} canOrder={user.canOrder} />
 					)}
@@ -612,6 +654,7 @@ export default function Portal({ kind }: { kind: Kind }) {
 				</div>
 			) : (
 				<Workspace
+					identity={staffIdentity}
 					view={view}
 					actions={customer ? [] : actions}
 					navigate={navigate}
@@ -635,44 +678,45 @@ export default function Portal({ kind }: { kind: Kind }) {
 				>
 					<div className="workspaceHeading">
 						{view !== "configure" && (
-							<div>
-								<small>
-									{studioName(user.showroom)} /{" "}
-									{customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF"}
-								</small>
-								<h1>
-									{headings[view] ??
-										(view === "reviews"
-											? "Reviews & feedback"
-											: view === "overview"
-												? "Dashboard"
-												: view === "employees"
-													? "Staff"
-													: view === "customers" || view === "myCustomers"
-														? "Customers"
-														: view === "branding"
-															? "Branding"
-															: view === "website"
-																? "Website content"
-																: view === "billing"
-																	? "Billing"
-																	: view === "jobs"
-																		? "Work orders"
-																		: view === "vehicles"
-																			? "Vehicle directory"
-																			: view === "staff"
-																				? "Create staff account"
-																				: view === "password"
-																					? admin
-																						? "Email and password"
-																						: "Change password"
-																					: view === "access"
-																						? "Account access"
-																						: customer
-																							? "Your collection"
-																							: "Product inventory")}
-								</h1>
-							</div>
+							<WorkspaceTitle
+								view={view}
+								studio={
+									studioName(user.showroom) +
+									" / " +
+									(customer ? "CUSTOMER" : admin ? "ADMIN" : "STAFF")
+								}
+							>
+								{headings[view] ??
+									(view === "reviews"
+										? "Reviews & feedback"
+										: view === "overview"
+											? "Dashboard"
+											: view === "employees"
+												? "Staff"
+												: view === "customers" || view === "myCustomers"
+													? "Customers"
+													: view === "branding"
+														? "Branding"
+														: view === "website"
+															? "Website content"
+															: view === "billing"
+																? "Billing"
+																: view === "jobs"
+																	? "Work orders"
+																	: view === "vehicles"
+																		? "Vehicle directory"
+																		: view === "staff"
+																			? "Create staff account"
+																			: view === "password"
+																				? admin
+																					? "Email and password"
+																					: "Change password"
+																				: view === "access"
+																					? "Account access"
+																					: customer
+																						? "Your collection"
+																						: "Product inventory")}
+							</WorkspaceTitle>
 						)}
 					</div>
 					{error && (
@@ -682,11 +726,31 @@ export default function Portal({ kind }: { kind: Kind }) {
 					)}
 					{message && <p role="status">{message}</p>}
 					{headings[view] && !actions.some(([k]) => k === view) ? (
-						<p>This section is unavailable.</p>
+						<div className="sectionEmpty">
+							<ShieldCheck aria-hidden="true" />
+							<p>This section is unavailable.</p>
+							<Link href={admin ? "/admin" : "/staff"}>
+								Return to dashboard
+							</Link>
+						</div>
 					) : view === "inbox" ? (
-						<Inbox admin={!!admin} />
+						<>
+							<p className="inboxAccount">
+								Signed in as <b>{user.name}</b> · {user.showroom}
+							</p>
+							{user.competition && (
+								<p className="demoWarning">
+									Competition account · Client assignments go to your client
+									showroom login. Sign out and switch accounts to see them.
+								</p>
+							)}
+							<Inbox
+								admin={!!admin}
+								alerts={!user.competition && has("free-alerts")}
+							/>
+						</>
 					) : view === "settings" && admin ? (
-						<Settings />
+						<Settings alerts={has("free-alerts")} />
 					) : view === "tasks" ? (
 						<Tasks admin={!!admin} />
 					) : view === "quotes" ? (
@@ -1076,7 +1140,10 @@ export default function Portal({ kind }: { kind: Kind }) {
 					)}
 				</Workspace>
 			)}
-			{contact && publicPage && (
+			{ready && publicPage && kind !== "showroom" && (
+				<StudioLinks page={kind} />
+			)}
+			{ready && contact && publicPage && (
 				<footer className="siteFoot">
 					<b>{contact.address}</b>
 					<p>{contact.hours}</p>
@@ -1084,5 +1151,24 @@ export default function Portal({ kind }: { kind: Kind }) {
 				</footer>
 			)}
 		</div>
+	);
+	return shared ? (
+		<>
+			<div className="homeSite publicTop">
+				<PublicHeader
+					dashboard={!ready ? undefined : user ? home : null}
+					actions={
+						sessionControls && (
+							<div className="studio garage publicSession">
+								{sessionControls}
+							</div>
+						)
+					}
+				/>
+			</div>
+			{body}
+		</>
+	) : (
+		body
 	);
 }

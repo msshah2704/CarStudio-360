@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { AlertOptions } from "./alert-options";
 import { Bell } from "lucide-react";
 import {
 	events,
@@ -40,6 +41,10 @@ export function useData<T>(path: string, interval = 0) {
 					if (live) fail(true);
 				});
 		load();
+		const refreshVisible = () => {
+			if (!document.hidden) load();
+		};
+		if (interval) document.addEventListener("visibilitychange", refreshVisible);
 		const timer = interval
 			? setInterval(() => {
 					if (!document.hidden) load();
@@ -48,6 +53,8 @@ export function useData<T>(path: string, interval = 0) {
 		return () => {
 			live = false;
 			clearInterval(timer);
+			if (interval)
+				document.removeEventListener("visibilitychange", refreshVisible);
 		};
 	}, [path, interval, version]);
 	return {
@@ -112,13 +119,29 @@ function noticesLink(n: Notice, admin: boolean) {
 	);
 }
 export function Inbox({
+	onOpen,
 	admin,
 	compact = false,
+	customer = false,
+	alerts = false,
 }: {
 	admin: boolean;
 	compact?: boolean;
+	onOpen?: () => void;
+	customer?: boolean;
+	alerts?: boolean;
 }) {
 	const { data, state, refresh } = useData<Notice[]>("inbox", 10000);
+	const bell = useRef<HTMLDetailsElement>(null);
+	useEffect(() => {
+		if (!compact) return;
+		const outside = (e: PointerEvent) => {
+			if (bell.current?.open && !bell.current.contains(e.target as Node))
+				bell.current.open = false;
+		};
+		document.addEventListener("pointerdown", outside);
+		return () => document.removeEventListener("pointerdown", outside);
+	}, [compact]);
 	const { save, feedback } = useSave(refresh);
 	const [category, filter] = useState(""),
 		[date, day] = useState(""),
@@ -134,6 +157,7 @@ export function Inbox({
 	const list = (
 		<div className="showOps">
 			{state}
+			{alerts && !compact && !customer && <AlertOptions />}
 			<div className="opsLine">
 				<strong>{count} unread</strong>
 				<button
@@ -152,7 +176,15 @@ export function Inbox({
 						onChange={(e) => filter(e.target.value)}
 					>
 						<option value="">All categories</option>
-						{events.map((e) => (
+						{(customer
+							? [
+									"Booking confirmed",
+									"Completed",
+									"Invoice generated",
+									"Payment received",
+								]
+							: events
+						).map((e) => (
 							<option key={e}>{e}</option>
 						))}
 					</select>
@@ -180,7 +212,7 @@ export function Inbox({
 					<p>{n.body}</p>
 					<small>{stamp(n.created)}</small>
 					<div className="opsLine">
-						{n.event !== "Removed" && (
+						{!customer && n.event !== "Removed" && (
 							<a
 								href={noticesLink(n, admin)}
 								onClick={async (e) => {
@@ -201,7 +233,13 @@ export function Inbox({
 					</div>
 				</section>
 			))}
-			{data && !items.length && <p>No matching notifications.</p>}
+			{data && !items.length && (
+				<p>
+					{data.length
+						? "No matching notifications."
+						: "No notifications for this account yet."}
+				</p>
+			)}
 			{!compact && items.length > page * 15 && (
 				<button type="button" onClick={() => more(page + 1)}>
 					Show more
@@ -215,7 +253,23 @@ export function Inbox({
 		</div>
 	);
 	return compact ? (
-		<details className="noticeBell">
+		<details
+			className="noticeBell"
+			ref={bell}
+			onToggle={(e) => {
+				if (e.currentTarget.open) {
+					onOpen?.();
+
+					refresh();
+				}
+			}}
+			onKeyDown={(e) => {
+				if (e.key === "Escape") {
+					e.currentTarget.open = false;
+					e.currentTarget.querySelector("summary")?.focus();
+				}
+			}}
+		>
 			<summary aria-label={"Notifications, " + count + " unread"}>
 				<Bell size={18} /> {count || ""}
 			</summary>
@@ -442,8 +496,34 @@ function History({ rows, save }: { rows: Delivery[]; save?: Save }) {
 		</details>
 	);
 }
-export function Settings() {
+const routing = [
+	[
+		"assignmentPush",
+		"Device alerts for assigned work",
+		"Only the assigned staff member’s registered devices.",
+	],
+	[
+		"assignmentEmail",
+		"Email for assigned work",
+		"Only the assigned staff member, including reassignment.",
+	],
+	[
+		"completionEmail",
+		"Email for completed tasks",
+		"Administrators in this branch.",
+	],
+	[
+		"accountEmail",
+		"Email for new accounts",
+		"One welcome email to the new staff member or customer. No password is sent.",
+	],
+] as const;
+type DeliveryPolicy = Record<(typeof routing)[number][0], boolean>;
+export function Settings({ alerts = false }: { alerts?: boolean }) {
 	const { data, state, refresh } = useData<{
+		demoOnly?: boolean;
+		browserPush?: boolean;
+		policy: DeliveryPolicy;
 		settings: { subject: string; data: Setting }[];
 		deliveries: Delivery[];
 	}>("settings");
@@ -452,10 +532,68 @@ export function Settings() {
 		<div className="showOps">
 			{state}
 			{feedback}
-			<p>
-				Test mode · No external messages. In-app alerts stay enabled. Customer
-				quotations always require explicit sending and consent.
-			</p>
+			{alerts ? (
+				<>
+					<p>
+						Website notifications stay in each person’s inbox. Leave all options
+						off for website-only updates.
+					</p>
+					{data && (
+						<form
+							className="opsCard"
+							onSubmit={(e) => {
+								e.preventDefault();
+								const f = new FormData(e.currentTarget);
+								save({
+									action: "deliveryPolicy",
+									policy: Object.fromEntries(
+										routing.map(([key]) => [key, f.has(key)]),
+									),
+								});
+							}}
+						>
+							<h3>Delivery options</h3>
+							{data.demoOnly && (
+								<p role="note">
+									{data.browserPush
+										? "Device alerts send real assignment notifications to staff who opt in. Email stays in demo mode."
+										: "Demo mode · Website notifications are active. Emails and device alerts are off."}
+								</p>
+							)}
+							{routing.map(([key, label, detail]) => (
+								<div key={key}>
+									<label
+										style={{
+											display: "flex",
+											gap: 10,
+											alignItems: "center",
+											minHeight: 44,
+										}}
+									>
+										<input
+											type="checkbox"
+											name={key}
+											defaultChecked={data.policy[key]}
+											style={{ width: 20, height: 20, flexShrink: 0 }}
+										/>
+										{label}
+									</label>
+									<small>{detail}</small>
+								</div>
+							))}
+							<p>
+								Device alerts need browser permission. Team email requires a
+								verified address. SMS and WhatsApp are off.
+							</p>
+							<button type="submit">Save delivery options</button>
+						</form>
+					)}
+				</>
+			) : (
+				<p>
+					Website notifications stay enabled. External delivery is in test mode.
+				</p>
+			)}
 			<details>
 				<summary>Template fields</summary>
 				<p>
@@ -482,15 +620,18 @@ export function Settings() {
 										save({
 											action: "settings",
 											event,
-											via: f.getAll("via"),
+											via:
+												alerts && event !== "Quotation" ? [] : f.getAll("via"),
 											template: f.get("template"),
 										});
 									}}
 								>
 									<h3>{event}</h3>
-									<ChannelList via={s.via} allowed={channels} />
+									{(!alerts || event === "Quotation") && (
+										<ChannelList via={s.via} allowed={channels} />
+									)}
 									<label>
-										Message template
+										Website message template
 										<textarea
 											name="template"
 											maxLength={1000}

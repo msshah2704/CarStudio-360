@@ -19,7 +19,7 @@ export function database(max = 5) {
 	const db = new Pool({
 		connectionString: process.env.SERVICE_DB,
 		max,
-		connectionTimeoutMillis: 600,
+		connectionTimeoutMillis: process.env.DEMO_HOST === "render" ? 4000 : 600,
 		statement_timeout: 1800,
 		lock_timeout: 600,
 		idle_in_transaction_session_timeout: 4000,
@@ -141,7 +141,10 @@ export function protect(
 		res.once("finish", () => span.finish(res.statusCode));
 
 		res.setHeader("X-Content-Type-Options", "nosniff");
-		res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+		res.setHeader(
+			"Content-Security-Policy",
+			"default-src 'none'; frame-ancestors 'none'",
+		);
 		res.setHeader("X-Request-Id", id);
 		res.setHeader("Cache-Control", "no-store");
 		const path = req.url?.split("?")[0];

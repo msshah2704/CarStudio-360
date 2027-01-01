@@ -1,28 +1,53 @@
 "use client";
 import Image from "next/image";
+import { displayBrand } from "./brand-data";
 import { Loading } from "./loading";
-import { useEffect, useState } from "react";
+import {
+	type CSSProperties,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useState,
+} from "react";
 import { usePathname } from "next/navigation";
 import { api } from "./studio-api";
 import {
 	defaults,
+	InitialBrand,
 	logoUrl,
 	useBrand,
 	refreshBrand,
 	type Brand,
 } from "./studio-name";
-export function BrandHead() {
+export function BrandingProvider({
+	initial,
+	children,
+}: {
+	initial: Brand;
+	children: ReactNode;
+}) {
+	return (
+		<InitialBrand.Provider value={initial}>
+			<BrandHead />
+			{children}
+		</InitialBrand.Provider>
+	);
+}
+function BrandHead() {
+	const initial = useContext(InitialBrand);
 	const brand = useBrand(),
 		path = usePathname();
 	useEffect(() => {
 		const sync = () => {
 			refreshBrand().catch(() => {});
 		};
-		sync();
+		if (initial.version < 0) sync();
+		else refreshBrand(initial).catch(() => {});
 		window.addEventListener("focus", sync);
 		return () => window.removeEventListener("focus", sync);
-	}, []);
+	}, [initial]);
 	useEffect(() => {
+		if (brand.version < 0) return;
 		const section = path.split("/")[1] || "Showroom";
 		document.title =
 			brand.name + " · " + section.charAt(0).toUpperCase() + section.slice(1);
@@ -32,37 +57,78 @@ export function BrandHead() {
 		icon.href = logoUrl(brand.logo);
 		document.head.append(icon);
 		return () => icon.remove();
-	}, [brand.name, brand.logo, path]);
+	}, [brand.name, brand.logo, path, brand.version]);
 	return null;
+}
+// Measure only blank black/transparent edges. Full-bleed marks retain their full height.
+function measureLogo(image: HTMLImageElement) {
+	const canvas = document.createElement("canvas");
+	const context = canvas.getContext("2d");
+	if (!context) return;
+	const size = 160;
+	canvas.width = canvas.height = size;
+	context.drawImage(image, 0, 0, size, size);
+	const pixels = context.getImageData(0, 0, size, size).data;
+	function blankRows(start: number, step: number) {
+		for (let row = 0; row < size / 4; row++) {
+			const offset = (start + row * step) * size * 4;
+			for (let i = offset; i < offset + size * 4; i += 4) {
+				if (
+					pixels[i + 3] > 8 &&
+					Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > 12
+				)
+					return Math.max(0, row - 3) / size;
+			}
+		}
+		return 0;
+	}
+	image.style.setProperty("--blank-top", String(blankRows(0, 1)));
+	image.style.setProperty("--blank-bottom", String(blankRows(size - 1, -1)));
+}
+function logoHeight(size: Brand["logoSize"]) {
+	return typeof size === "number" ? size : size === "standard" ? 42 : 68;
 }
 export function Wordmark({ preview }: { preview?: Brand }) {
 	const live = useBrand(),
 		b = preview ?? live;
+	const fallback =
+		!preview && !b.logo && (b.version <= 0 || b.name === defaults.name);
+	const showName =
+		!fallback && (!b.logo || (!!b.name.trim() && b.showName !== false));
 	return (
 		<strong
+			className="studioBrand"
+			data-text={showName}
 			style={{
 				display: "inline-flex",
 				alignItems: "center",
 				gap: 10,
-				maxWidth: "min(320px,49vw)",
-				fontSize: "clamp(16px,1.6vw,24px)",
 				fontStyle: "normal",
 				letterSpacing: "-.025em",
 				whiteSpace: "normal",
 				lineHeight: 1.15,
 			}}
 		>
-			{b.logo && (
+			{(b.logo || fallback) && (
 				<Image
-					width={46}
-					height={42}
+					width={220}
+					height={72}
 					unoptimized
-					src={logoUrl(b.logo)}
-					alt=""
-					style={{ width: 46, height: 42, objectFit: "contain", flexShrink: 0 }}
+					src={fallback ? "/monster-mark.png" : logoUrl(b.logo)}
+					onLoad={(e) => measureLogo(e.currentTarget)}
+					alt={showName ? "" : b.name.trim() || defaults.name}
+					style={
+						{
+							"--logo-height":
+								Math.min(
+									160,
+									Math.max(24, fallback ? 150 : logoHeight(b.logoSize) || 68),
+								) + "px",
+						} as CSSProperties
+					}
 				/>
 			)}
-			<span style={{ overflowWrap: "anywhere" }}>{b.name}</span>
+			{showName && <span style={{ overflowWrap: "anywhere" }}>{b.name}</span>}
 		</strong>
 	);
 }
@@ -98,7 +164,7 @@ export function Branding() {
 		api("branding")
 			.then((data) => {
 				if (!Number.isInteger(data.version)) throw Error();
-				set(data.version ? data : defaults);
+				set(data.version && !data.name ? data : displayBrand(data));
 			})
 			.catch(() => report("Unable to load branding. Reopen this section."));
 	}, []);
@@ -147,9 +213,9 @@ export function Branding() {
 					<div className="fields">
 						<div>
 							<label>
-								Brand name
+								Brand name (optional with logo)
 								<input
-									required
+									required={!draft.logo}
 									maxLength={48}
 									value={draft.name}
 									onChange={(e) => update({ name: e.target.value })}
@@ -181,11 +247,52 @@ export function Branding() {
 								<button
 									type="button"
 									className="quiet"
-									onClick={() => update({ logo: "" })}
+									onClick={() =>
+										update({ logo: "", showName: true, logoSize: 68 })
+									}
 								>
 									Remove logo
 								</button>
 							)}
+						</div>
+						<div>
+							<label>
+								Logo height (px)
+								<input
+									type="number"
+									min={24}
+									max={160}
+									step={1}
+									required
+									disabled={!draft.logo}
+									value={logoHeight(draft.logoSize) || ""}
+									onChange={(e) => update({ logoSize: Number(e.target.value) })}
+								/>
+							</label>
+							<label
+								style={{
+									display: "flex",
+									alignItems: "center",
+									gap: 8,
+									marginTop: 16,
+								}}
+							>
+								<input
+									type="checkbox"
+									checked={
+										!draft.logo ||
+										(!!draft.name.trim() && draft.showName !== false)
+									}
+									disabled={!draft.logo || !draft.name.trim()}
+									onChange={(e) => update({ showName: e.target.checked })}
+								/>
+								Show brand name beside logo
+							</label>
+							<p>
+								{draft.logo
+									? "24–160 px. Leave the name blank for a logo only. The logo scales down on small screens."
+									: "Upload a logo to enable these options."}
+							</p>
 						</div>
 						<div className="record">
 							<p>Live preview</p>
@@ -208,13 +315,20 @@ export function Branding() {
 							marginTop: 16,
 						}}
 					>
-						<button disabled={!draft.name.trim()} type="submit">
+						<button disabled={!draft.name.trim() && !draft.logo} type="submit">
 							Save branding
 						</button>
 						<button
 							type="button"
 							className="quiet"
-							onClick={() => update({ name: defaults.name, logo: "" })}
+							onClick={() =>
+								update({
+									name: defaults.name,
+									logo: "",
+									logoSize: 68,
+									showName: true,
+								})
+							}
 						>
 							Restore defaults
 						</button>

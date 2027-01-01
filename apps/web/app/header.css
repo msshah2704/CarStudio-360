@@ -1,0 +1,487 @@
+.studioBrand img {
+	width: auto;
+	height: var(--logo-height);
+	max-width: min(160px, 48%);
+	object-fit: contain;
+}
+.studioBrand[data-text="false"] img {
+	max-width: min(320px, 100%);
+}
+.homeSite .homeNav,
+.studio .portalHeader {
+	gap: 12px;
+	min-height: 76px;
+	padding-block: 4px;
+	align-items: center;
+}
+.homeNav > a,
+.portalHeader > a {
+	min-width: 0;
+	display: flex;
+	align-items: center;
+}
+.homeNav > a .studioBrand,
+.portalHeader > a .studioBrand {
+	font-size: clamp(14px, 1.35vw, 20px);
+	overflow: clip;
+	width: fit-content;
+	max-width: min(320px, 100%);
+}
+:is(.homeNav, .portalHeader) > a .studioBrand img {
+	--display-height: min(var(--logo-height), var(--logo-cap, 160px));
+	margin-block: calc(-1 * var(--display-height) * var(--blank-top, 0))
+		calc(-1 * var(--display-height) * var(--blank-bottom, 0));
+}
+.homeSite .homeNav .homeAccount {
+	gap: 16px;
+}
+.studio .portalHeader .sessionActions :is(.cta, .quiet) {
+	border-radius: 999px;
+}
+.homeSite .homeNav nav,
+.studio header.portalHeader nav[aria-label="Main menu"] {
+	padding: 6px;
+	border: 1px solid #2a3b4c;
+	background: #0e1823f5;
+	color: #a6b6c5;
+	border-radius: 999px;
+	gap: 2px;
+	font-size: 14px;
+	line-height: 1.25;
+	font-weight: 650;
+	box-shadow: 0 10px 30px #0002;
+}
+.portalHeader nav:empty {
+	visibility: hidden;
+}
+.homeSite .homeNav nav a,
+.homeSite .homeNav nav summary,
+.studio header.portalHeader nav[aria-label="Main menu"] a {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 10px clamp(10px, 1vw, 18px);
+	border: 0;
+	border-radius: 999px;
+	white-space: nowrap;
+	font: inherit;
+}
+.homeSite .homeNav nav :is(a, summary):hover,
+.studio header.portalHeader nav[aria-label="Main menu"] a:hover {
+	color: white;
+	background: #213142;
+}
+.homeSite .homeNav nav a[aria-current],
+.studio header.portalHeader nav[aria-label="Main menu"] a.current {
+	background: #e8eef4;
+	color: #0b141e;
+}
+.homeSite .homeNav nav details {
+	position: relative;
+	padding: 0;
+	border: 0;
+}
+.homeSite .homeNav nav summary::-webkit-details-marker {
+	display: none;
+}
+.homeSite .homeNav nav details[open] svg {
+	transform: rotate(180deg);
+}
+.homeSite .homeNav nav details div {
+	position: absolute;
+	top: calc(100% + 12px);
+	left: 0;
+	padding: 6px;
+	width: 148px;
+	background: #0e1823;
+	border: 1px solid #2a3b4c;
+	border-radius: 18px;
+	box-shadow: 0 14px 36px #0005;
+}
+@media (min-width: 1001px) {
+	.homeSite .homeNav {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+	.homeNav .homeAccount {
+		justify-self: end;
+		white-space: nowrap;
+	}
+}
+@media (min-width: 901px) {
+	.studio .portalHeader {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+	.studio header.portalHeader nav[aria-label="Main menu"] {
+		order: 0;
+		width: auto;
+		justify-self: center;
+	}
+	.portalHeader .sessionActions {
+		justify-self: end;
+		min-width: 0;
+	}
+	.portalHeader .contacts {
+		grid-column: 1 / -1;
+	}
+}
+@media (min-width: 901px) and (max-width: 1250px) {
+	.studio header.portalHeader:has(nav a:nth-child(7)) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.studio
+		header.portalHeader:has(nav a:nth-child(7))
+		nav[aria-label="Main menu"] {
+		grid-column: 1 / -1;
+		order: 3;
+	}
+}
+@media (max-width: 900px) {
+	.studio header.portalHeader nav[aria-label="Main menu"] {
+		order: 3;
+		margin-inline: auto;
+		flex-basis: 100%;
+		padding: 3px;
+	}
+}
+@media (max-width: 1200px) {
+	.homeNav .dashboardSuffix {
+		display: none;
+	}
+}
+@media (max-width: 1000px) {
+	.homeSite .homeNav nav {
+		border-radius: 22px;
+		align-items: stretch;
+		max-height: 75svh;
+		overflow: auto;
+		left: var(--gutter);
+		width: calc(100% - 2 * var(--gutter));
+	}
+	.homeSite .homeNav nav details div {
+		position: static;
+		width: auto;
+		border: none;
+		box-shadow: none;
+		background: #172635;
+	}
+	.homeSite .homeNav nav details a {
+		justify-content: center;
+	}
+	.homeSite .homeNav,
+	.studio .portalHeader {
+		min-height: 68px;
+		gap: 6px;
+	}
+}
+@media (max-width: 760px) {
+	.studio header.portalHeader nav[aria-label="Main menu"] {
+		border-radius: 22px;
+		gap: 2px;
+		font-size: 13px;
+	}
+	.studio header.portalHeader nav[aria-label="Main menu"] a {
+		padding: 9px 8px;
+	}
+	.homeSite .homeNav .homeAccount {
+		gap: 8px;
+	}
+	.studioBrand img {
+		--logo-cap: 72px;
+		max-height: var(--logo-cap);
+	}
+	.studioBrand[data-text="false"] img {
+		max-width: min(160px, 100%);
+	}
+}
+
+@media (max-width: 840px) {
+	.studio .portalHeader > a {
+		flex: 1;
+	}
+	.studio .portalHeader .sessionActions {
+		flex-wrap: nowrap;
+	}
+}
+@media (min-width: 421px) {
+	.homeSite .homeNav nav .compactSignup {
+		display: none;
+	}
+}
+@media (max-width: 420px) {
+	.homeSite .homeNav .homeAccount a[href*="create"] {
+		display: none;
+	}
+	.homeSite .homeNav .homeAccount > a[href="/customer"]:not(.homeCta) {
+		padding: 9px 12px;
+		border-radius: 99px;
+		background: #e8eef4;
+		color: #0b141e;
+		font-weight: 650;
+	}
+}
+
+.homeSite .homeNav .homeAccount .homeCta {
+	background: #f3f0e7;
+	color: #11191b;
+	border-radius: 50px;
+	padding: 13px 23px;
+	font-weight: 650;
+}
+.homeSite.publicTop header {
+	margin-bottom: 16px;
+	background: #070c10;
+}
+.homeSite .homeAccount .studio.garage.publicSession {
+	min-height: 0;
+	padding: 0;
+	background: none;
+	margin: 0;
+}
+.publicSession .sessionActions > button.quiet {
+	border-radius: 50px;
+}
+@media (max-width: 1320px) {
+	.homeNav .publicSession .sessionActions > a[title] span,
+	.homeNav .publicSession .sessionActions > button.quiet span {
+		display: none;
+	}
+	.homeNav .publicSession .sessionActions > a[title] svg,
+	.homeNav .publicSession .sessionActions > button.quiet svg {
+		display: block;
+	}
+	.homeNav .publicSession .sessionActions {
+		gap: 8px;
+		flex-wrap: nowrap;
+	}
+	.homeNav .publicSession .sessionActions > button.quiet {
+		padding: 8px;
+	}
+}
+.studio .portalHeader .portalToggle {
+	display: none;
+}
+@media (max-width: 1250px) {
+	.studio header.portalHeader:has(#portalMenu) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		justify-content: flex-start;
+	}
+	.studio .portalHeader > a:first-child {
+		flex: 1;
+		min-width: 0;
+	}
+	.studio .portalHeader .portalToggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		order: 2;
+		padding: 0;
+		width: 44px;
+		height: 44px;
+		margin: 0;
+		border-radius: 50%;
+	}
+	.studio header.portalHeader #portalMenu {
+		display: none;
+	}
+	.studio header.portalHeader #portalMenu[data-open="true"] {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+		order: 3;
+		flex: 1 0 100%;
+		width: 100%;
+		border-radius: 16px;
+		padding: 6px;
+		max-height: 58dvh;
+		overflow: auto;
+	}
+	.studio header.portalHeader #portalMenu a {
+		justify-content: center;
+		min-height: 44px;
+	}
+	.studio header.portalHeader .sessionActions {
+		gap: 4px;
+		flex-wrap: nowrap;
+	}
+	.studio .portalHeader .sessionActions :is(button.quiet, a[title]) {
+		min-width: 40px;
+		min-height: 44px;
+		justify-content: center;
+	}
+}
+@media (max-width: 1000px) {
+	.homeSite .homeNav nav :is(a, summary),
+	.homeSite .homeNav > button {
+		min-height: 44px;
+	}
+}
+
+.sessionActions > a .staffIdentity {
+	display: none;
+}
+.workspaceDrawer .staffIdentity,
+.studio.garage header.portalHeader .sessionActions a[title] .staffIdentity {
+	text-align: left;
+	overflow-wrap: anywhere;
+	white-space: normal;
+	line-height: 1.2;
+	font-size: 14px;
+	letter-spacing: normal;
+}
+.workspaceDrawer .staffIdentity {
+	display: grid;
+	gap: 4px;
+}
+.staffIdentity small {
+	color: #ffac70;
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.studio .demoWarning {
+	padding: 12px 14px;
+	color: #ffd1a5;
+	background: #301e13;
+	border-radius: 12px;
+	line-height: 1.5;
+}
+@media (max-width: 900px) {
+	.studio.garage header.portalHeader:has(.staffIdentity) {
+		position: relative;
+		display: flex;
+		gap: 4px;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.studio.garage header.portalHeader:has(.staffIdentity) > a:first-child {
+		flex: 0 0 clamp(54px, 18vw, 86px);
+	}
+	.studio.garage header.portalHeader .sessionActions:has(.staffIdentity) {
+		flex: 1;
+		min-width: 0;
+		gap: 3px;
+		align-items: center;
+	}
+	.studio.garage
+		header.portalHeader
+		.sessionActions
+		a[title]:has(.staffIdentity) {
+		order: -1;
+		flex: 1;
+		min-width: 0;
+		max-width: none;
+		padding: 4px;
+		justify-content: flex-start;
+	}
+	.studio.garage
+		header.portalHeader
+		.sessionActions
+		a[title]:has(.staffIdentity)
+		> :is(svg, span:not(.staffIdentity)) {
+		display: none;
+	}
+	.studio.garage header.portalHeader .sessionActions a[title] .staffIdentity {
+		display: grid;
+		gap: 3px;
+		min-width: 0;
+	}
+	.studio.garage header.portalHeader .sessionActions a[title] .staffIdentity b {
+		font-size: clamp(13px, 3.6vw, 16px);
+		font-weight: 650;
+	}
+	.studio.garage
+		header.portalHeader
+		.sessionActions:has(.staffIdentity)
+		> button[aria-label="Sign out"],
+	.studio.garage header.portalHeader .noticeBell > summary,
+	.studio.garage header.portalHeader .portalToggle {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0;
+		border-radius: 50%;
+		border: 1px solid #ffffff24;
+		background: #ffffff0b;
+	}
+	.studio.garage
+		header.portalHeader
+		.sessionActions:has(.staffIdentity)
+		> button[aria-label="Sign out"]
+		span {
+		display: none;
+	}
+	.studio.garage
+		header.portalHeader
+		.sessionActions:has(.staffIdentity)
+		> button[aria-label="Sign out"]
+		svg {
+		display: block;
+	}
+	.studio.garage header.portalHeader .noticeBell {
+		position: static;
+	}
+	.studio.garage header.portalHeader .noticeBell > .showOps {
+		position: absolute;
+		inset: 100% 0 auto;
+		width: 100%;
+		max-width: 100%;
+		max-height: 60dvh;
+	}
+	.studio.garage header.portalHeader #portalMenu[data-open="true"] {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.studio.garage header.portalHeader #portalMenu a:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
+	.studio.garage .showOps .opsLine > strong {
+		font-size: 16px;
+		letter-spacing: normal;
+	}
+}
+.studio .inboxAccount {
+	font-size: 14px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	margin: 0 0 14px;
+	color: #bfc7d2;
+}
+.studio .inboxAccount b {
+	color: #fff;
+}
+.studio .opsCard[aria-label="Device alerts"] button {
+	margin: 4px 6px 4px 0;
+	min-height: 44px;
+}
+.homeSite .homeNav .homeAccount .homeCta:has(.homeStaff) {
+	padding: 7px 16px;
+}
+.homeSite .homeStaff {
+	display: grid;
+	gap: 2px;
+	text-align: center;
+	line-height: 1.15;
+}
+.homeSite .homeStaff b {
+	font-size: 14px;
+	overflow: hidden;
+	max-width: min(34vw, 148px);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.homeSite .homeStaff small {
+	color: #4a4e52;
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.studio .workspaceBody .inboxAccount b {
+	font: inherit;
+	font-weight: 650;
+	letter-spacing: normal;
+}

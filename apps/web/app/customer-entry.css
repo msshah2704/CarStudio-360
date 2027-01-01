@@ -113,3 +113,21 @@
 		margin-bottom: 12px;
 	}
 }
+.studio .entry.customerEntry .login {
+	padding: clamp(20px, 3vw, 40px);
+	background: var(--sheet);
+}
+@media (max-width: 767px) {
+	.studio .entry.customerEntry .scene {
+		display: flex;
+		min-height: 0;
+		width: min(100%, 480px);
+		height: clamp(112px, 36vw, 200px);
+		margin-inline: auto;
+		background: url(/light-study.webp) center 57% / cover no-repeat;
+	}
+	.studio .entry.customerEntry .scene > *,
+	.studio .entry.customerEntry .scene:before {
+		display: none;
+	}
+}

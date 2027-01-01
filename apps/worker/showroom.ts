@@ -1,7 +1,6 @@
 import type { Pool } from "pg";
 
-// This sandbox dispatcher has no external send path. The database is the
-// durable queue and remains independent of catalogue delivery receipts.
+import { sendFree } from "./free-alerts";
 export async function dispatch(pool: Pool, flags: string[]) {
 	const c = await pool.connect();
 	try {
@@ -23,6 +22,10 @@ export async function dispatch(pool: Pool, flags: string[]) {
 		) {
 			status = "Cancelled";
 			reason = "Channel disabled";
+		} else if (job.external_route) {
+			({ status, reason } = flags.includes("free-alerts")
+				? await sendFree(pool, c, job)
+				: { status: "Cancelled", reason: "External delivery disabled" });
 		} else if (!job.address) {
 			status = "Failed";
 			reason = "Missing contact details";

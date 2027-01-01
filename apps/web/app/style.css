@@ -154,3 +154,38 @@ button:disabled {
 .guest a:focus-visible {
 	background: #263021;
 }
+main.staffAccess article {
+	width: min(100% - 2 * var(--gutter), 480px);
+	padding: clamp(20px, 3vw, 40px);
+	border-radius: var(--panel-radius);
+	border: 1px solid var(--line);
+	background: var(--surface);
+	margin-block: 24px;
+	overflow-wrap: anywhere;
+}
+.staffAccess h1 {
+	font-size: var(--title-size);
+	line-height: 1.15;
+	letter-spacing: -0.04em;
+}
+.staffAccess article a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+.staffAccess > section {
+	min-width: 0;
+}
+@media (max-width: 767px) {
+	main.staffAccess {
+		display: block;
+	}
+	.staffAccess > section {
+		padding: 12px var(--gutter);
+	}
+	.staffAccess .studioBrand img {
+		max-width: 100%;
+		max-height: 72px;
+		object-fit: contain;
+	}
+}

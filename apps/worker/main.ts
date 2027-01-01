@@ -3,13 +3,15 @@ import { createServer } from "node:http";
 import { database, log, maintenance, send } from "../../packages/runtime";
 const connection = { url: process.env.REDIS_URL };
 const mode = maintenance("worker");
+const demo = process.env.DEMO_HOST === "render";
+const idle = demo ? { drainDelay: 60, stalledInterval: 120000 } : {};
 const health = new Worker(
 	"studio-health",
 	async (job) => {
 		if (job.name !== "ping") throw Error("Unknown job");
 		return "pong";
 	},
-	{ connection },
+	{ connection, ...idle },
 );
 health.on("error", () => log.error("Health queue unavailable"));
 const db = process.env.SERVICE_DB ? database(3) : null;
@@ -36,7 +38,7 @@ const consumer = new Worker(
 			if (!existing.rowCount) throw Error("Unsupported or quarantined event");
 		}
 	},
-	{ connection, concurrency: 3, autorun: Boolean(db) },
+	{ connection, ...idle, concurrency: 3, autorun: Boolean(db) },
 );
 consumer.on("error", () => log.error("Consumer unavailable"));
 consumer.on("failed", () => log.warn("Delivery failed"));
@@ -51,7 +53,15 @@ async function relay() {
 			ready = false;
 			return;
 		}
-		if ((await queue.count()) > 500) {
+		if (
+			(!demo ||
+				(
+					await db.query(
+						"select 1 from delivery.outbox where done is null and dead is null and available<=now() limit 1",
+					)
+				).rowCount) &&
+			(await queue.count()) > 500
+		) {
 			ready = false;
 			return;
 		}
@@ -81,7 +91,7 @@ async function relay() {
 		busy = false;
 	}
 }
-const timer = setInterval(relay, 1500);
+const timer = setInterval(relay, demo ? 12000 : 1500);
 const server = createServer((req, res) => {
 	if (req.url === "/health/live" || req.url === "/health/startup")
 		return send(res, 200, { status: "operational" });
@@ -109,15 +119,18 @@ import { dispatch } from "./showroom";
 const flags = process.env.SHOWROOM_FEATURES?.split(",") ?? [];
 if (db && flags.includes("notifications")) {
 	let sending = false;
-	setInterval(async () => {
-		if (closing || mode() || sending) return;
-		sending = true;
-		try {
-			await dispatch(db, flags);
-		} catch {
-			log.error("Showroom delivery delayed");
-		} finally {
-			sending = false;
-		}
-	}, 1200).unref();
+	setInterval(
+		async () => {
+			if (closing || mode() || sending) return;
+			sending = true;
+			try {
+				await dispatch(db, flags);
+			} catch {
+				log.error("Showroom delivery delayed");
+			} finally {
+				sending = false;
+			}
+		},
+		demo ? 15000 : 1200,
+	).unref();
 }

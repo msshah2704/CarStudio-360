@@ -44,7 +44,46 @@ export const partner = z
 			!["Dealership", "Showroom partner"].includes(p.type) ||
 			(p.branch && p.company),
 	);
+export const deliveryPolicy = z.strictObject({
+	accountEmail: z.boolean(),
+	assignmentEmail: z.boolean(),
+	completionEmail: z.boolean(),
+	assignmentPush: z.boolean(),
+});
+export const inboxOnly = {
+	accountEmail: false,
+	assignmentEmail: false,
+	completionEmail: false,
+	assignmentPush: false,
+};
+// Only browser push providers. Never let a subscription select an arbitrary network target.
+export const browserSubscription = z.strictObject({
+	endpoint: z
+		.string()
+		.max(1500)
+		.regex(
+			/^https:\/\/(?:fcm\.googleapis\.com\/(?:fcm\/send|wp)|updates\.push\.services\.mozilla\.com\/wpush\/v[12]|web\.push\.apple\.com)\/[A-Za-z0-9_:-]+$/,
+		),
+	keys: z.strictObject({
+		auth: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+		p256dh: z.string().regex(/^B[A-Za-z0-9_-]{86}$/),
+	}),
+});
 export const actions = z.discriminatedUnion("action", [
+	z.strictObject({
+		action: z.literal("deliveryPolicy"),
+		policy: deliveryPolicy,
+	}),
+	z.strictObject({
+		action: z.literal("notifyPush"),
+		token: z
+			.string()
+			.min(40)
+			.max(2048)
+			.regex(/^[A-Za-z0-9_:-]+$/)
+			.or(browserSubscription)
+			.nullable(),
+	}),
 	z.strictObject({
 		action: z.literal("partner"),
 		id: id.optional(),

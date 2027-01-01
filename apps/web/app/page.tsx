@@ -1,8 +1,11 @@
 "use client";
-import { ArrowUpRight, MapPin, Menu, Plus, X } from "lucide-react";
+import { ArrowUpRight, MapPin, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Wordmark } from "./branding";
+import { LightStudy } from "./light-study";
+import { PublicHeader } from "./public-header";
+import { Reviews } from "./reviews";
 import { api } from "./studio-api";
 import {
 	ContactLinks,
@@ -11,9 +14,6 @@ import {
 	sampleContact,
 } from "./studio-info";
 import { useBrand } from "./studio-name";
-import "./home.css";
-import { LightStudy } from "./light-study";
-import { Reviews } from "./reviews";
 
 const services = [
 	["Alloy wheels", "100% 100%", "Compare designs and finishes for your model."],
@@ -49,10 +49,90 @@ const stories = [
 		"Check the quantity for each product, especially wheels. Download the configuration PDF, then make a second version with different choices. Bring both to the studio to compare availability, installation and final prices.",
 	],
 ];
+// One ignition per document. Returning via client navigation must stay silent.
+let ignitionAttempted = false;
+
+function useIgnitionSound() {
+	useEffect(() => {
+		const [navigation] = performance.getEntriesByType("navigation");
+		if (
+			ignitionAttempted ||
+			(navigation && new URL(navigation.name).pathname !== "/")
+		)
+			return;
+
+		const sound = new Audio("/study/ignition.mp3?v=2");
+		let stopped = false;
+		let moved = false;
+		let deadline: number;
+		const frame = requestAnimationFrame(() => {
+			if (document.hidden || location.pathname !== "/") return;
+			ignitionAttempted = true;
+			play(true);
+		});
+
+		function startTouch() {
+			moved = false;
+		}
+		function moveTouch() {
+			moved = true;
+		}
+		function removeFallback() {
+			window.removeEventListener("touchstart", startTouch, true);
+			window.removeEventListener("touchmove", moveTouch, true);
+			window.removeEventListener("touchend", tap, true);
+			window.removeEventListener("click", tap, true);
+		}
+		function tap(event: Event) {
+			if (!event.isTrusted || (event.type === "touchend" && moved)) return;
+			// A touch can also generate a click. Consume the retry before playing.
+			removeFallback();
+			play(false);
+		}
+		function play(automatic: boolean) {
+			if (stopped || document.hidden || location.pathname !== "/") return;
+			deadline = window.setTimeout(stop, 4000);
+			void sound.play().then(
+				() => clearTimeout(deadline),
+				(error: DOMException) => {
+					clearTimeout(deadline);
+					if (stopped) return;
+					if (automatic && error.name === "NotAllowedError") {
+						const options = { capture: true, passive: true };
+						window.addEventListener("touchstart", startTouch, options);
+						window.addEventListener("touchmove", moveTouch, options);
+						window.addEventListener("touchend", tap, options);
+						window.addEventListener("click", tap, options);
+					} else if (error.name !== "AbortError")
+						console.info("Homepage engine audio unavailable", error.name);
+				},
+			);
+		}
+		function stop() {
+			stopped = true;
+			removeFallback();
+			clearTimeout(deadline);
+			cancelAnimationFrame(frame);
+			sound.pause();
+		}
+		function onVisibilityChange() {
+			if (document.hidden) stop();
+		}
+		document.addEventListener("visibilitychange", onVisibilityChange);
+		window.addEventListener("pagehide", stop);
+		return () => {
+			stop();
+			document.removeEventListener("visibilitychange", onVisibilityChange);
+			window.removeEventListener("pagehide", stop);
+		};
+	}, []);
+}
+
 export default function Home() {
+	useIgnitionSound();
 	const brand = useBrand();
+	const [staffName, setStaffName] = useState("");
 	const [live, set] = useState<Live>([]),
-		[menu, toggle] = useState(false),
 		[dashboard, setDashboard] = useState<
 			"admin" | "staff" | "customer" | null
 		>();
@@ -67,18 +147,20 @@ export default function Home() {
 			const request = ++version;
 			api("me")
 				.then((u) => {
-					if (request === version)
-						setDashboard(
-							u.role === "Customer"
-								? "customer"
-								: u.permissions?.includes("accounts.manage")
-									? "admin"
-									: "staff",
-						);
+					if (request !== version) return;
+					setStaffName(u.name ?? "");
+					setDashboard(
+						u.role === "Customer"
+							? "customer"
+							: u.permissions?.includes("accounts.manage")
+								? "admin"
+								: "staff",
+					);
 				})
 				.catch((error) => {
-					if (request === version)
-						setDashboard(error.message === "401" ? null : undefined);
+					if (request !== version) return;
+					setStaffName("");
+					setDashboard(error.message === "401" ? null : undefined);
 				});
 		}
 		refresh();
@@ -101,57 +183,10 @@ export default function Home() {
 			: "");
 	return (
 		<div className="homeSite" id="top">
-			<header>
-				<div className="homeWrap homeNav">
-					<Link href="/" aria-label={brand.name + " home"}>
-						<Wordmark />
-					</Link>
-					<nav id="homeMenu" aria-label="Main menu" data-open={menu}>
-						{Object.entries({
-							"/showroom": "Showroom",
-							"#services": "Services",
-							"/gallery": "Gallery",
-							"/reviews": "Reviews",
-							"#blog": "Blog",
-							"#contact": "Contact us",
-						}).map(([href, title]) => (
-							<Link key={href} href={href} onClick={() => toggle(false)}>
-								{title}
-							</Link>
-						))}
-					</nav>
-					<div className="homeAccount">
-						{dashboard === undefined ? null : dashboard ? (
-							<Link className="homeCta" href={`/${dashboard}`}>
-								{dashboard === "customer" ? (
-									"My account"
-								) : (
-									<>
-										{dashboard === "admin" ? "Admin" : "Staff"}
-										<span className="dashboardSuffix"> dashboard</span>
-									</>
-								)}
-							</Link>
-						) : (
-							<>
-								<Link href="/customer">Sign in</Link>
-								<Link className="homeCta" href="/customer?create=1">
-									Sign up <ArrowUpRight size={16} />
-								</Link>
-							</>
-						)}
-						<button
-							type="button"
-							aria-expanded={menu}
-							aria-controls="homeMenu"
-							aria-label="Menu"
-							onClick={() => toggle(!menu)}
-						>
-							{menu ? <X /> : <Menu />}
-						</button>
-					</div>
-				</div>
-			</header>
+			<PublicHeader
+				dashboard={dashboard}
+				staffName={dashboard === "staff" ? staffName : undefined}
+			/>
 			<main>
 				<div>
 					<LightStudy />

@@ -6,13 +6,15 @@
     "build": "next build --webpack"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.8",
+    "@firebase/messaging": "^0.13.4",
+    "@studio/ui": "workspace:*",
+    "@studio/validation": "workspace:*",
+    "@tailwindcss/postcss": "4",
+    "lucide-react": "latest",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "@tailwindcss/postcss": "4",
-    "tailwindcss": "4",
-    "lucide-react": "latest",
-    "@studio/ui": "workspace:*",
-    "@studio/validation": "workspace:*"
+    "tailwindcss": "4"
   }
 }

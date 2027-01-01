@@ -1,4 +1,4 @@
-import { enqueue, enabled } from "./alerts";
+import { customerNotice, enqueue, enabled } from "./alerts";
 import { z } from "zod";
 import {
 	BadRequestException,
@@ -78,9 +78,13 @@ export async function saveBrand(c: PoolClient, u: User, body: unknown) {
 			name: z
 				.string()
 				.trim()
-				.min(1)
 				.max(48)
-				.regex(/^[^\p{Cc}]+$/u),
+				.regex(/^[^\p{Cc}]*$/u)
+				.default(""),
+			logoSize: z
+				.union([z.int().min(24).max(160), z.enum(["standard", "large"])])
+				.optional(),
+			showName: z.boolean().optional(),
 			logo: z
 				.string()
 				.max(88000)
@@ -88,7 +92,9 @@ export async function saveBrand(c: PoolClient, u: User, body: unknown) {
 		})
 		.safeParse(body);
 	if (!parsed.success) throw new BadRequestException();
-	const { version, name, logo } = parsed.data;
+	const { version, ...brand } = parsed.data;
+	const { logo } = brand;
+	if (!brand.name && !logo) throw new BadRequestException();
 	if (logo) {
 		const b = Buffer.from(logo, "base64");
 		guard(
@@ -107,10 +113,10 @@ export async function saveBrand(c: PoolClient, u: User, body: unknown) {
 	if (current.version !== version) throw new ConflictException();
 	await c.query(
 		"insert into identity_service.content(org,branch,id,draft,published) values($1,$2,'branding',$3,$3) on conflict(org,branch,id) do update set draft=excluded.draft,published=excluded.published,version=identity_service.content.version+1",
-		[u.org, u.branch, { name, logo }],
+		[u.org, u.branch, brand],
 	);
 	await audit(c, u, "branding.update");
-	return { name, logo, version: version + 1 };
+	return { ...brand, version: version + 1 };
 }
 export async function publicSite(c: PoolClient) {
 	if (!(await publicScope(c))) return [];
@@ -262,6 +268,11 @@ export async function record(
 		validateWorkers(d.workers, job.lead, job.assistant);
 		await assign(job.id, d.revision, d.workers);
 		const old = job.workers ?? [];
+		if (enabled("free-alerts"))
+			await c.query(
+				"update showroom_ops.delivery set status='Cancelled',reason='Work reassigned' where assigned_job=$1 and recipient=any($2::uuid[]) and status in ('Queued','Retry')",
+				[job.id, old.filter((id) => !d.workers.includes(id))],
+			);
 		await enqueue(
 			c,
 			u,
@@ -480,6 +491,7 @@ export async function record(
 				),
 			);
 		}
+		if (id) await customerNotice(c, u, id, d.kind);
 		if (d.kind === "complete") await enqueue(c, u, d.reference, "Completed");
 		await audit(c, u, `${kind}.record.${row.rows[0].id}`);
 		return { ok: true, id: row.rows[0].id };
