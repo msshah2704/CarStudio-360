@@ -73,6 +73,14 @@ export function pdf(
 	entries: Entry[],
 	preview = false,
 ) {
+	const file = pdfFile(e, entries);
+	if (!preview) return download(file.name, file);
+	const url = URL.createObjectURL(file);
+	window.open(url, "_blank", "noopener,noreferrer");
+	window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+
+export function pdfFile(e: DocumentEntry | Configuration, entries: Entry[]) {
 	const canvas = document.createElement("canvas");
 	canvas.width = 1240;
 	canvas.height = 1754;
@@ -381,20 +389,9 @@ export function pdf(
 		out += `${i + 1} 0 obj\n${obj}\nendobj\n`;
 	});
 	out += `xref\n0 ${objects.length + 1}\n${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${out.length}\n%%EOF\n`;
-	if (preview) {
-		const url = URL.createObjectURL(
-			new Blob([Uint8Array.from(out, (c) => c.charCodeAt(0))], {
-				type: "application/pdf",
-			}),
-		);
-		window.open(url, "_blank", "noopener,noreferrer");
-		window.setTimeout(() => URL.revokeObjectURL(url), 120000);
-		return;
-	}
-	download(
+	return new File(
+		[Uint8Array.from(out, (c) => c.charCodeAt(0))],
 		`${e.kind}-${e.kind === "invoice" ? e.number : e.kind === "configuration" ? e.day : e.month}.pdf`,
-		new Blob([Uint8Array.from(out, (c) => c.charCodeAt(0))], {
-			type: "application/pdf",
-		}),
+		{ type: "application/pdf" },
 	);
 }

@@ -548,3 +548,17 @@
 	margin: 0;
 	accent-color: #ff8029;
 }
+
+.studio .invoiceEmail {
+	margin-block: 12px;
+	overflow-wrap: anywhere;
+}
+.studio .invoiceEmail p {
+	margin-block: 8px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.studio .invoiceEmail .choices {
+	flex-wrap: wrap;
+	gap: 8px;
+}

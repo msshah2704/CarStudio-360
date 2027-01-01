@@ -1,3 +1,4 @@
+import { InvoiceEmail } from "./invoice-email";
 import { BillingChart } from "./billing-chart";
 import { estimates, paymentText, unbilled } from "./order-values";
 import { studioName, brandImage } from "./studio-name";
@@ -460,14 +461,10 @@ function Receipt({ e, w, save }: { e: DocumentEntry } & Data) {
 						>
 							Print
 						</button>
-						{e.kind === "invoice" && (
-							<a
-								href={`mailto:${encodeURIComponent(e.snapshot?.email || "")}?subject=${encodeURIComponent(e.number)}`}
-							>
-								Email draft · attach downloaded PDF
-							</a>
-						)}
 					</div>
+					{e.kind === "invoice" && (
+						<InvoiceEmail key={e.id + ":" + balance} id={e.id} />
+					)}
 					{e.kind === "invoice" && balance > 0 && (
 						<form
 							className="filters"
