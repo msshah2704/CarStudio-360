@@ -1,7 +1,7 @@
 name: Demo availability
 on:
   schedule:
-    # Offset from the busy start of the hour. GitHub can delay scheduled jobs.
+    # Best effort only. The independent five-minute monitor checks Render directly.
     - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
 permissions: {}
@@ -11,16 +11,42 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Check public site and live gateway
+      - name: Check Render directly before testing the public gateways
         shell: bash
         run: |
           set -euo pipefail
-          base=https://carstudio-360.pages.dev
-          # Hosted gateway returns this public flag without querying the database.
-          curl --fail --silent --show-error --max-time 85 --retry 1 --retry-max-time 95 \
-            -H 'Accept: application/json' "$base/api/v1/auth/owner" | jq -e '.available == false'
-          curl --fail --silent --show-error --max-time 20 -H 'Accept: text/html' \
-            "$base/" -o "$RUNNER_TEMP/home.html"
-          grep -q 'studyBar' "$RUNNER_TEMP/home.html"
+          # The proxy's readiness handler checks all six processes and returns an
+          # empty 200. Render can serve HTML during startup, never count it as ready.
+          for attempt in 1 2 3; do
+            if status=$(curl -sS --connect-timeout 8 --max-time 45 \
+              -o "$RUNNER_TEMP/ready" -w '%{http_code}' https://carstudio-360.onrender.com/ready) &&
+              [[ "$status" == 200 && ! -s "$RUNNER_TEMP/ready" ]]; then
+              echo "Render ready on attempt $attempt"
+              exit 0
+            fi
+            echo "Render not ready on attempt $attempt (HTTP $status)"
+            if (( attempt < 3 )); then sleep 5; fi
+          done
+          exit 1
+      - name: Verify both public sites and gateway responses
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          failures=0
+          for host in monsterthecarworld.pages.dev carstudio-360.pages.dev; do
+            if ! curl -fsS --max-time 20 -H 'Accept: application/json' \
+              "https://$host/api/v1/auth/owner" | jq -e '.available == false' >/dev/null; then
+              echo "::error::Gateway unavailable on $host"
+              failures=1
+            fi
+            if ! curl -fsS --max-time 20 -H 'Accept: text/html' \
+              "https://$host/" -o "$RUNNER_TEMP/home.html" ||
+              ! grep -q 'studyBar' "$RUNNER_TEMP/home.html"; then
+              echo "::error::Homepage unavailable on $host"
+              failures=1
+            fi
+          done
+          exit "$failures"
