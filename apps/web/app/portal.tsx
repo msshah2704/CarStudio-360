@@ -158,8 +158,8 @@ export default function Portal({ kind }: { kind: Kind }) {
 	function refresh() {
 		bump((n) => n + 1);
 	}
-	async function load() {
-		const u = await api("me");
+	async function load(signedIn?: User) {
+		const u: User = signedIn ?? (await api("me"));
 		const manager = u.permissions.includes("accounts.manage");
 		if (
 			!publicPage &&
@@ -268,12 +268,15 @@ export default function Portal({ kind }: { kind: Kind }) {
 				setCreate(false);
 				window.history.replaceState(null, "", `/${kind}`);
 			}
-			await api(kind === "customer" ? "auth/customer" : "auth/login", {
-				email: data.email,
-				password: data.password,
-				otp: data.otp || undefined,
-			});
-			await load();
+			const result = await api(
+				kind === "customer" ? "auth/customer" : "auth/login",
+				{
+					email: data.email,
+					password: data.password,
+					otp: data.otp || undefined,
+				},
+			);
+			await load(result.user);
 		});
 	}
 	function go(key: string) {

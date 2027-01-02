@@ -113,6 +113,36 @@ type Identity = {
 	factor: string;
 	last_step: string | null;
 };
+// Use exactly the /me allowlist for a successful sign-in. Identity rows also
+// include password hashes and MFA material and must never be serialized.
+async function sessionView(
+	c: PoolClient,
+	u: Pick<
+		Identity,
+		| "id"
+		| "org"
+		| "branch"
+		| "name"
+		| "email"
+		| "role"
+		| "showroom"
+		| "permissions"
+	>,
+) {
+	return {
+		email: u.email,
+		name: u.name,
+		role: u.role,
+		showroom: u.showroom,
+		competition:
+			process.env.DEMO_HOST === "render" &&
+			!!process.env.PUBLIC_SHOWROOM_ID &&
+			u.branch !== process.env.PUBLIC_SHOWROOM_ID,
+		permissions: u.permissions,
+		canOrder: await orderAccess(c, u),
+		features: (process.env.SHOWROOM_FEATURES ?? "").split(","),
+	};
+}
 async function scope(
 	c: PoolClient,
 	u: Pick<Identity, "id" | "org" | "branch">,
@@ -414,26 +444,30 @@ class Api {
 		const { email, password } = p.data;
 		throttle(req.ip, email);
 		const raw = `customer.${randomBytes(32).toString("hex")}`;
-		await transaction(async (c) => {
+		const user = await transaction(async (c) => {
 			const a = (
 				await c.query(
-					"select id,password from identity_service.customer where email=$1 and active for update",
+					`select a.id,a.password,a.name,a.email,a.org,a.branch,b.name as showroom
+					 from identity_service.customer a join showroom b on b.id=a.branch
+					 where a.email=$1 and a.active for update of a`,
 					[email],
 				)
 			).rows[0];
 			if (!(await matches(password, a?.password ?? (await dummy))) || !a)
 				throw new UnauthorizedException();
 			await c.query(
-				"delete from identity_service.customer_session where digest=$1 or expires<=now()",
-				[digest(token(req))],
+				`with revoked as (delete from identity_service.customer_session where digest=$1 or expires<=now())
+				insert into identity_service.customer_session(digest,account,expires) values($2,$3,now()+interval '12 hours')`,
+				[digest(token(req)), digest(raw), a.id],
 			);
-			await c.query(
-				"insert into identity_service.customer_session(digest,account,expires) values($1,$2,now()+interval '12 hours')",
-				[digest(raw), a.id],
-			);
+			return sessionView(c, {
+				...a,
+				role: "Customer",
+				permissions: ["workspace.read", "products.read"],
+			});
 		});
 		setCookie(res, raw);
-		return { ok: true };
+		return { ok: true, user };
 	}
 	@Get("accounts")
 	accounts(@Req() req: IncomingMessage) {
@@ -532,7 +566,7 @@ class Api {
 		const { email, password, otp } = parsed.data;
 		throttle(req.ip, email);
 		const raw = randomBytes(32).toString("hex");
-		await transaction(async (c) => {
+		const user = await transaction(async (c) => {
 			const rows = (
 				await c.query<Identity>(
 					identity +
@@ -566,34 +600,30 @@ class Api {
 					u.principal,
 				]);
 			}
-			await scope(c, u, "login");
+			if (!u.permissions.includes("workspace.read"))
+				throw new ForbiddenException();
+			await scope(c, u);
 			await c.query(
-				"delete from login_session where digest=$1 or expires<=now()",
-				[digest(token(req))],
+				`with revoked as (delete from login_session where digest=$1 or expires<=now()),
+				logged as (insert into audit(org,branch,member,action) values($2,$3,$4,'login'))
+				insert into login_session(digest,member,expires,mfa) values($5,$4,now()+interval '12 hours',$6)`,
+				[
+					digest(token(req)),
+					u.org,
+					u.branch,
+					u.id,
+					digest(raw),
+					Boolean(u.factor),
+				],
 			);
-			await c.query(
-				"insert into login_session(digest,member,expires,mfa) values($1,$2,now()+interval '12 hours',$3)",
-				[digest(raw), u.id, Boolean(u.factor)],
-			);
+			return sessionView(c, u);
 		});
 		setCookie(res, raw);
-		return { ok: true };
+		return { ok: true, user };
 	}
 	@Get("me")
 	me(@Req() req: IncomingMessage) {
-		return authorized(req, "workspace.read", async (c, u) => ({
-			email: u.email,
-			name: u.name,
-			role: u.role,
-			showroom: u.showroom,
-			competition:
-				process.env.DEMO_HOST === "render" &&
-				!!process.env.PUBLIC_SHOWROOM_ID &&
-				u.branch !== process.env.PUBLIC_SHOWROOM_ID,
-			permissions: u.permissions,
-			canOrder: await orderAccess(c, u),
-			features: (process.env.SHOWROOM_FEATURES ?? "").split(","),
-		}));
+		return authorized(req, "workspace.read", sessionView);
 	}
 	@Get("team")
 	team(@Req() req: IncomingMessage) {

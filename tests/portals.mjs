@@ -34,7 +34,12 @@ export async function checkPortals(call, admin, create) {
 	async function signin(password) {
 		const r = await call("auth/login", "", { email: details.email, password });
 		assert.equal(r.status, 201);
-		return r.headers.get("set-cookie").split(";")[0];
+		const cookie = r.headers.get("set-cookie").split(";")[0];
+		assert.deepEqual(
+			(await r.json()).user,
+			await (await call("me", cookie)).json(),
+		);
+		return cookie;
 	}
 	const staff = { email: details.email, cookie: await signin(password) };
 	const other = await signin(password);
@@ -82,6 +87,10 @@ export async function checkPortals(call, admin, create) {
 	assert.equal(
 		(await call("accounts/staff", customer.cookie, details)).status,
 		403,
+	);
+	assert.deepEqual(
+		(await response.json()).user,
+		await (await call("me", customer.cookie)).json(),
 	);
 	const parent = await create("category", { code: randomUUID(), name: "Test" });
 	const id = await create("sku", {

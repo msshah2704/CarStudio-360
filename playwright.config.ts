@@ -9,6 +9,7 @@ export default defineConfig({
 	},
 	webServer: [
 		{
+			cwd: process.cwd(),
 			command: "node infrastructure/scripts/backend.mjs",
 			url: "http://127.0.0.1:3100/health/ready",
 			timeout: 90000,

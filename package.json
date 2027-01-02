@@ -11,7 +11,7 @@
     "generate": "prisma generate",
     "migrate": "prisma migrate deploy",
     "seed": "tsx --env-file=.env packages/db/seed.ts",
-    "e2e": "playwright test",
+    "e2e": "node infrastructure/scripts/browser-tests.mjs",
     "infra": "tsx --env-file=.env tests/infra.ts",
     "services": "node infrastructure/scripts/services.mjs",
     "isolation": "node tests/isolation.mjs",

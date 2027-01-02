@@ -12,6 +12,10 @@ export async function api(path: string, data?: object) {
 				}
 			: {}),
 	});
-	if (!response.ok) throw new Error(String(response.status));
+	if (!response.ok) {
+		// Finish reading even expected 401s before the request deadline fires.
+		await response.text().catch(() => {});
+		throw new Error(String(response.status));
+	}
 	return response.json();
 }

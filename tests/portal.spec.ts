@@ -26,6 +26,10 @@ test("showroom, password-only portals and staff product view", async ({
 		).toBeLessThanOrEqual(360);
 	}
 
+	let sessionReads = 0;
+	page.on("request", (request) => {
+		if (new URL(request.url()).pathname === "/api/v1/me") sessionReads++;
+	});
 	const email = "sales@north.example";
 	await page.getByLabel("Email address").fill(email);
 	await page
@@ -35,6 +39,7 @@ test("showroom, password-only portals and staff product view", async ({
 	await expect(
 		page.getByRole("heading", { name: "Vehicle Configurator" }),
 	).toBeVisible();
+	expect(sessionReads).toBe(0);
 	await page.getByRole("button", { name: "Dashboard menu" }).click();
 	await page.getByRole("button", { name: "Inventory", exact: true }).click();
 	await expect(page.getByText("Product inventory")).toBeVisible();
@@ -453,4 +458,16 @@ test("360 preview responds to upgrades, rotation and removal", async ({
 		await page.locator(".estimate .choices button").first().click();
 	await expect.poll(async () => (await pixels()) === original).toBe(true);
 	await expect(page.locator(".estimate h2")).toHaveText("₹0");
+});
+
+test("signed-out session responses finish before the abort deadline", async ({
+	page,
+}) => {
+	const finished = page.waitForEvent("requestfinished", {
+		predicate: (r) => new URL(r.url()).pathname === "/api/v1/me",
+		timeout: 6000,
+	});
+	await page.goto("/staff");
+	expect((await (await finished).response())?.status()).toBe(401);
+	await expect(page.getByLabel("Email address")).toBeVisible();
 });
